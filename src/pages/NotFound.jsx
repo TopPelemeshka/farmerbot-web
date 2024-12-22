@@ -7,12 +7,17 @@ import { useNavigate } from 'react-router-dom';
 export default function NotFound() {
   const navigate = useNavigate();
   return (
-    <div style={{ width: '100vw', height: '100vh', display:'flex', flexDirection:'column', justifyContent:'center', alignItems:'center', backgroundColor: '#f0f2f5' }}>
+    <div className="w-screen h-screen flex flex-col bg-gray-100">
       <Header />
-      <div style={{ flex: '1 0 auto', padding: '1rem', textAlign: 'center' }}>
-        <h2>404 - Страница не найдена</h2>
-        <p>Извините, страница, которую вы ищете, не существует.</p>
-        <button onClick={() => navigate('/')} style={{ padding: '0.5rem 1rem', borderRadius: '4px', border: 'none', backgroundColor: '#2196F3', color: '#fff', cursor: 'pointer' }}>Перейти на главную</button>
+      <div className="flex-1 p-4 flex flex-col justify-center items-center text-center">
+        <h2 className="text-2xl font-semibold mb-2">404 - Страница не найдена</h2>
+        <p className="mb-4">Извините, страница, которую вы ищете, не существует.</p>
+        <button
+          onClick={() => navigate('/')}
+          className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+        >
+          Перейти на главную
+        </button>
       </div>
       <Footer />
     </div>

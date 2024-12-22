@@ -28,7 +28,7 @@ export default function KeysManagementPage() {
   const handleCreateKey = async (e) => {
     e.preventDefault();
     try {
-      const response = await axios.post('/api/keys', {
+      await axios.post('/api/keys', {
         key: newKey,
         description: newDescription,
         role: newRole,
@@ -59,59 +59,75 @@ export default function KeysManagementPage() {
   };
 
   return (
-    <div style={{ width: '100vw', height: '100vh', display:'flex', flexDirection:'column' }}>
+    <div className="w-screen h-screen flex flex-col">
       <Header />
-      <div style={{ flex: '1 0 auto', padding: '1rem', overflow: 'auto', backgroundColor: '#f0f2f5' }}>
-        <h2>Управление ключами</h2>
-        <form onSubmit={handleCreateKey} style={{ marginBottom: '2rem', backgroundColor: '#fff', padding: '1rem', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
-          <div style={{ marginBottom: '0.5rem' }}>
-            <label>Новый ключ: </label>
+      <div className="flex-1 p-4 overflow-auto bg-gray-100">
+        <h2 className="text-xl font-semibold mb-4">Управление ключами</h2>
+        <form
+          onSubmit={handleCreateKey}
+          className="mb-8 bg-white p-4 rounded shadow flex flex-col gap-3 max-w-xl"
+        >
+          <div>
+            <label className="block font-medium mb-1">Новый ключ:</label>
             <input
               type="text"
               value={newKey}
               onChange={(e) => setNewKey(e.target.value)}
               required
-              style={{ marginLeft: '0.5rem', padding: '0.3rem', borderRadius: '4px', border: '1px solid #ccc', width: '300px' }}
+              className="w-full px-2 py-1 border border-gray-300 rounded"
             />
           </div>
-          <div style={{ marginBottom: '0.5rem' }}>
-            <label>Описание: </label>
+          <div>
+            <label className="block font-medium mb-1">Описание:</label>
             <input
               type="text"
               value={newDescription}
               onChange={(e) => setNewDescription(e.target.value)}
-              style={{ marginLeft: '0.5rem', padding: '0.3rem', borderRadius: '4px', border: '1px solid #ccc', width: '300px' }}
+              className="w-full px-2 py-1 border border-gray-300 rounded"
             />
           </div>
-          <div style={{ marginBottom: '0.5rem' }}>
-            <label>Роль: </label>
-            <select value={newRole} onChange={(e) => setNewRole(e.target.value)} style={{ marginLeft: '0.5rem', padding: '0.3rem', borderRadius: '4px', border: '1px solid #ccc' }}>
+          <div>
+            <label className="block font-medium mb-1">Роль:</label>
+            <select
+              value={newRole}
+              onChange={(e) => setNewRole(e.target.value)}
+              className="px-2 py-1 border border-gray-300 rounded"
+            >
               <option value="read_only">Только чтение</option>
               <option value="management">Управление</option>
               <option value="admin">Админ</option>
             </select>
           </div>
-          <button type="submit" style={{ padding: '0.5rem 1rem', borderRadius: '4px', border: 'none', backgroundColor: '#4CAF50', color: '#fff', cursor: 'pointer' }}>Создать ключ</button>
+          <button
+            type="submit"
+            className="mt-2 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 w-40"
+          >
+            Создать ключ
+          </button>
         </form>
-        <h3>Существующие ключи:</h3>
-        <table border="1" cellPadding="10" style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: '#fff' }}>
+        <h3 className="text-lg font-semibold mb-2">Существующие ключи:</h3>
+        <table className="w-full bg-white border-collapse">
           <thead>
-            <tr>
-              <th>Ключ</th>
-              <th>Описание</th>
-              <th>Роль</th>
-              <th>Действия</th>
+            <tr className="border-b bg-gray-200">
+              <th className="p-2">Ключ</th>
+              <th className="p-2">Описание</th>
+              <th className="p-2">Роль</th>
+              <th className="p-2">Действия</th>
             </tr>
           </thead>
           <tbody>
             {keys.map((keyItem) => (
-              <tr key={keyItem.key}>
-                <td>{keyItem.key}</td>
-                <td>{keyItem.description || '-'}</td>
-                <td>{keyItem.role}</td>
-                <td>
-                  <button onClick={() => handleDeleteKey(keyItem.key)} style={{ padding: '0.3rem 0.6rem', borderRadius: '4px', border: 'none', backgroundColor: '#f44336', color: '#fff', cursor: 'pointer' }}>Удалить</button>
-                  {/* Можно добавить кнопки для изменения роли */}
+              <tr key={keyItem.key} className="border-b hover:bg-gray-50">
+                <td className="p-2">{keyItem.key}</td>
+                <td className="p-2">{keyItem.description || '-'}</td>
+                <td className="p-2">{keyItem.role}</td>
+                <td className="p-2">
+                  <button
+                    onClick={() => handleDeleteKey(keyItem.key)}
+                    className="px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600"
+                  >
+                    Удалить
+                  </button>
                 </td>
               </tr>
             ))}

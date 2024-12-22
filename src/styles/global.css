@@ -3,12 +3,15 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Дополнительные глобальные стили */
-html, body {
-  margin: 0;
-  padding: 0;
-  height: 100%;
+/* 
+  Дополнительные глобальные стили:
+  .my-container — ограничивает контент до ~1200px и центрирует.
+*/
+.my-container {
+  max-width: 1800px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 0 1rem; /* немного «воздуха» по бокам */
 }
-#root {
-  height: 100%;
-}
+
+/* Можно добавить любые свои классы, например анимации, кнопки и т.п. */

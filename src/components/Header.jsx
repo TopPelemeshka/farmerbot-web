@@ -1,36 +1,49 @@
 // src/components/Header.jsx
 import React from 'react';
 import { useAuth } from '../hooks/useAuth';
+import { useNavigate } from 'react-router-dom';
 
 export default function Header() {
-  const { key, role, logout } = useAuth();
+  const { role, logout } = useAuth();
+  const navigate = useNavigate();
 
   const getRoleIcon = (r) => {
-    if(!r) return '❌';
-    switch(r) {
-      case 'admin': return '👑';
-      case 'management': return '🛠️';
-      case 'read_only': return '👀';
-      default: return '❓';
+    if (!r) return '❌';
+    switch (r) {
+      case 'admin':
+        return '👑';
+      case 'management':
+        return '🛠️';
+      case 'read_only':
+        return '👀';
+      default:
+        return '❓';
     }
   };
 
+  // Клик по лого или названию ведёт на главную
+  const goHome = () => {
+    navigate('/');
+  };
+
   return (
-    <header style={{
-      display:'flex',
-      justifyContent:'space-between',
-      alignItems:'center',
-      padding:'1rem',
-      borderBottom:'1px solid #ccc',
-      backgroundColor: '#f5f5f5'
-    }}>
-      <div style={{display:'flex', alignItems:'center'}}>
-        <img src="/logo.png" alt="Лого" style={{width:'50px', height:'50px', marginRight:'1rem'}} />
-        <h1 style={{fontSize:'1.5rem'}}>ФермерБот</h1>
+    <header className="bg-green-700 text-white px-4 py-3 flex justify-between items-center shadow-md">
+      <div
+        className="flex items-center cursor-pointer hover:opacity-90 transition-opacity"
+        onClick={goHome}
+      >
+        {/* Логотип (загружаем в папку /public/logo.png, либо любую другую) */}
+        <img src="/logo.png" alt="Лого" className="w-10 h-10 mr-3" />
+        <h1 className="text-lg font-bold tracking-wide">ФермерБот</h1>
       </div>
-      <div style={{display:'flex', alignItems:'center', position:'relative'}}>
-        <span style={{marginRight:'1rem'}}>{getRoleIcon(role)}</span>
-        <button onClick={logout} style={{fontSize:'1rem', padding:'0.5rem 1rem'}}>Выход</button>
+      <div className="flex items-center">
+        <span className="mr-4 text-2xl">{getRoleIcon(role)}</span>
+        <button
+          onClick={logout}
+          className="px-4 py-2 text-base border border-white rounded hover:bg-green-600 transition-colors"
+        >
+          Выход
+        </button>
       </div>
     </header>
   );

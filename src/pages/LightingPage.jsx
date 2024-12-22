@@ -1,4 +1,4 @@
-// src/pages/LampsPage.jsx
+// src/pages/LightingPage.jsx
 import React, { useEffect, useState } from 'react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -14,7 +14,7 @@ export default function LightingPage() {
 
   const [scheduleForm, setScheduleForm] = useState({
     deviceId: null,
-    time_ranges: [], // Единственный тип — range
+    time_ranges: [],
   });
 
   const [newRange, setNewRange] = useState({ range: '', power: '' });
@@ -145,31 +145,23 @@ export default function LightingPage() {
   };
 
   return (
-    <div style={{ width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="w-screen h-screen flex flex-col">
       <Header />
-      <div style={{ flex: '1 0 auto', padding: '1rem', overflow: 'auto', backgroundColor: '#f0f2f5' }}>
-        <h2>Устройства: освещение (lamp)</h2>
-        <table
-          border="1"
-          cellPadding="10"
-          style={{
-            width: '100%',
-            borderCollapse: 'collapse',
-            backgroundColor: '#fff',
-          }}
-        >
+      <div className="flex-1 p-4 overflow-auto bg-gray-100">
+        <h2 className="text-xl font-semibold mb-4">Устройства: освещение (lamp)</h2>
+        <table className="w-full bg-white border-collapse">
           <thead>
-            <tr>
-              <th>Управление</th>
-              <th>ID</th>
-              <th>Имя</th>
-              <th>Локация</th>
-              <th>Модуль</th>
-              <th>Активно</th>
-              <th>Порт</th>
-              <th>Производительность</th>
-              <th>Расписания</th>
-              <th>Действия</th>
+            <tr className="border-b bg-gray-200">
+              <th className="p-2">Управление</th>
+              <th className="p-2">ID</th>
+              <th className="p-2">Имя</th>
+              <th className="p-2">Локация</th>
+              <th className="p-2">Модуль</th>
+              <th className="p-2">Активно</th>
+              <th className="p-2">Порт</th>
+              <th className="p-2">Производительность</th>
+              <th className="p-2">Расписания</th>
+              <th className="p-2">Действия</th>
             </tr>
           </thead>
           <tbody>
@@ -180,73 +172,43 @@ export default function LightingPage() {
 
               return (
                 <React.Fragment key={id}>
-                  <tr>
-                    <td>
+                  <tr className="border-b hover:bg-gray-50">
+                    <td className="p-2">
                       {is_active ? (
                         <button
                           onClick={() => handleDeactivate(id)}
-                          style={{
-                            marginRight: '0.5rem',
-                            padding: '0.3rem 0.6rem',
-                            borderRadius: '4px',
-                            border: 'none',
-                            backgroundColor: '#ff9800',
-                            color: '#fff',
-                            cursor: 'pointer',
-                          }}
+                          className="mr-2 px-2 py-1 bg-orange-500 text-white rounded hover:bg-orange-600"
                         >
                           Деактивировать
                         </button>
                       ) : (
                         <button
                           onClick={() => handleActivate(id)}
-                          style={{
-                            marginRight: '0.5rem',
-                            padding: '0.3rem 0.6rem',
-                            borderRadius: '4px',
-                            border: 'none',
-                            backgroundColor: '#4CAF50',
-                            color: '#fff',
-                            cursor: 'pointer',
-                          }}
+                          className="mr-2 px-2 py-1 bg-green-500 text-white rounded hover:bg-green-600"
                         >
                           Активировать
                         </button>
                       )}
                     </td>
-                    <td>{id}</td>
-                    <td>{name}</td>
-                    <td>{location}</td>
-                    <td>{module}</td>
-                    <td>{is_active ? 'Да' : 'Нет'}</td>
-                    <td>{port}</td>
-                    <td>{performance ?? '-'}</td>
-                    <td>
+                    <td className="p-2">{id}</td>
+                    <td className="p-2">{name}</td>
+                    <td className="p-2">{location}</td>
+                    <td className="p-2">{module}</td>
+                    <td className="p-2">{is_active ? 'Да' : 'Нет'}</td>
+                    <td className="p-2">{port}</td>
+                    <td className="p-2">{performance ?? '-'}</td>
+                    <td className="p-2">
                       <button
                         onClick={() => toggleExpand(id)}
-                        style={{
-                          padding: '0.3rem 0.6rem',
-                          borderRadius: '4px',
-                          border: 'none',
-                          backgroundColor: '#2196F3',
-                          color: '#fff',
-                          cursor: 'pointer',
-                        }}
+                        className="px-2 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
                       >
-                        {isExpanded ? 'Свернуть' : `Показать (${schedules.length})`}
+                        {isExpanded ? `Свернуть` : `Показать (${schedules.length})`}
                       </button>
                     </td>
-                    <td>
+                    <td className="p-2">
                       <button
                         onClick={() => openScheduleForm(id)}
-                        style={{
-                          padding: '0.3rem 0.6rem',
-                          borderRadius: '4px',
-                          border: 'none',
-                          backgroundColor: '#8bc34a',
-                          color: '#fff',
-                          cursor: 'pointer',
-                        }}
+                        className="px-2 py-1 bg-green-600 text-white rounded hover:bg-green-700"
                       >
                         Добавить расписание
                       </button>
@@ -255,35 +217,29 @@ export default function LightingPage() {
 
                   {isExpanded && (
                     <tr>
-                      <td colSpan={10} style={{ backgroundColor: '#fafafa' }}>
-                        <div style={{ padding: '1rem' }}>
-                          <h4>Текущие расписания ({schedules.length})</h4>
+                      <td colSpan={10} className="bg-gray-50">
+                        <div className="p-4">
+                          <h4 className="font-semibold mb-2">Текущие расписания ({schedules.length})</h4>
                           {schedules.length === 0 ? (
                             <p>Нет расписаний.</p>
                           ) : (
-                            <table
-                              border="1"
-                              cellPadding="5"
-                              style={{
-                                width: '100%',
-                                borderCollapse: 'collapse',
-                                marginBottom: '1rem',
-                              }}
-                            >
+                            <table className="w-full border-collapse">
                               <thead>
-                                <tr>
-                                  <th>ID</th>
-                                  <th>Тип</th>
-                                  <th>Интервалы</th>
-                                  <th>Удалить</th>
+                                <tr className="border-b bg-gray-200">
+                                  <th className="p-2">ID</th>
+                                  <th className="p-2">Тип</th>
+                                  <th className="p-2">Интервалы</th>
+                                  <th className="p-2">Удалить</th>
                                 </tr>
                               </thead>
                               <tbody>
                                 {schedules.map((sch) => (
-                                  <tr key={sch.id}>
-                                    <td>{sch.id}</td>
-                                    <td>{sch.schedule_type === 'range' ? 'По интервалам' : sch.schedule_type}</td>
-                                    <td>
+                                  <tr key={sch.id} className="border-b hover:bg-gray-50">
+                                    <td className="p-2">{sch.id}</td>
+                                    <td className="p-2">
+                                      {sch.schedule_type === 'range' ? 'По интервалам' : sch.schedule_type}
+                                    </td>
+                                    <td className="p-2">
                                       {sch.time_ranges && sch.time_ranges.length > 0
                                         ? sch.time_ranges.map((tr, idx) => (
                                             <div key={idx}>
@@ -292,17 +248,10 @@ export default function LightingPage() {
                                           ))
                                         : '-'}
                                     </td>
-                                    <td>
+                                    <td className="p-2">
                                       <button
                                         onClick={() => handleDeleteSchedule(id, sch.id)}
-                                        style={{
-                                          padding: '0.3rem 0.6rem',
-                                          borderRadius: '4px',
-                                          border: 'none',
-                                          backgroundColor: '#f44336',
-                                          color: '#fff',
-                                          cursor: 'pointer',
-                                        }}
+                                        className="px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600"
                                       >
                                         Удалить
                                       </button>
@@ -323,35 +272,21 @@ export default function LightingPage() {
         </table>
 
         {scheduleForm.deviceId && (
-          <div
-            style={{
-              marginTop: '2rem',
-              backgroundColor: '#fff',
-              padding: '1rem',
-              borderRadius: '8px',
-              boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-            }}
-          >
-            <h3>Добавить расписание для устройства {scheduleForm.deviceId}</h3>
-            <form onSubmit={handleCreateSchedule} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <h4>Интервалы</h4>
+          <div className="mt-8 bg-white p-4 rounded shadow">
+            <h3 className="text-lg font-semibold mb-2">
+              Добавить расписание для устройства {scheduleForm.deviceId}
+            </h3>
+            <form onSubmit={handleCreateSchedule} className="flex flex-col gap-4">
+              <h4 className="font-semibold">Интервалы</h4>
               {scheduleForm.time_ranges.length > 0 && (
-                <ul style={{ listStyle: 'none', paddingLeft: 0, marginBottom: '1rem' }}>
+                <ul className="list-none mb-2">
                   {scheduleForm.time_ranges.map((tr, index) => (
-                    <li key={index}>
+                    <li key={index} className="mb-1">
                       {tr.range} (power: {tr.power})
                       <button
                         type="button"
                         onClick={() => handleRemoveTimeRange(index)}
-                        style={{
-                          marginLeft: '1rem',
-                          padding: '0.2rem 0.5rem',
-                          borderRadius: '4px',
-                          border: 'none',
-                          backgroundColor: '#f44336',
-                          color: '#fff',
-                          cursor: 'pointer',
-                        }}
+                        className="ml-2 px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600"
                       >
                         Удалить
                       </button>
@@ -359,47 +294,34 @@ export default function LightingPage() {
                   ))}
                 </ul>
               )}
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div className="flex items-center gap-2">
                 <input
                   type="text"
                   placeholder="Интервал (HH:MM-HH:MM)"
                   value={newRange.range}
                   onChange={(e) => setNewRange((prev) => ({ ...prev, range: e.target.value }))}
+                  className="px-2 py-1 border border-gray-300 rounded w-52"
                 />
                 <input
                   type="number"
                   placeholder="Мощность"
                   value={newRange.power}
                   onChange={(e) => setNewRange((prev) => ({ ...prev, power: e.target.value }))}
+                  className="px-2 py-1 border border-gray-300 rounded w-24"
                 />
                 <button
                   type="button"
                   onClick={handleAddTimeRange}
-                  style={{
-                    padding: '0.3rem 0.6rem',
-                    borderRadius: '4px',
-                    border: 'none',
-                    backgroundColor: '#2196F3',
-                    color: '#fff',
-                    cursor: 'pointer',
-                  }}
+                  className="px-2 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
                 >
                   +
                 </button>
               </div>
 
-              <div style={{ textAlign: 'right' }}>
+              <div className="text-right mt-4">
                 <button
                   type="submit"
-                  style={{
-                    marginRight: '1rem',
-                    padding: '0.5rem 1rem',
-                    borderRadius: '4px',
-                    border: 'none',
-                    backgroundColor: '#4CAF50',
-                    color: '#fff',
-                    cursor: 'pointer',
-                  }}
+                  className="mr-2 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
                 >
                   Сохранить расписание
                 </button>
@@ -411,14 +333,7 @@ export default function LightingPage() {
                       time_ranges: [],
                     })
                   }
-                  style={{
-                    padding: '0.5rem 1rem',
-                    borderRadius: '4px',
-                    border: 'none',
-                    backgroundColor: '#ccc',
-                    color: '#000',
-                    cursor: 'pointer',
-                  }}
+                  className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
                 >
                   Отмена
                 </button>

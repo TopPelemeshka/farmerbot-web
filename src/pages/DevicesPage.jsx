@@ -9,7 +9,6 @@ import Notification from '../components/Notification';
 export default function DevicesPage() {
   const [devices, setDevices] = useState([]);
 
-  // --- Список доступных модулей (ключ: тип устройства -> массив модулей)
   const [allowedModules, setAllowedModules] = useState({
     sensor: [],
     camera: [],
@@ -19,24 +18,18 @@ export default function DevicesPage() {
     manipulator: [],
   });
 
-  // Поля для добавления нового устройства
   const [newType, setNewType] = useState('sensor');
   const [newName, setNewName] = useState('');
   const [newLocation, setNewLocation] = useState('');
   const [newModule, setNewModule] = useState('');
   const [newPort, setNewPort] = useState('');
   const [newPerformance, setNewPerformance] = useState('');
-  // Удалено поле "volume"
 
-  // Храним периодичность (в секундах) для каждого sensor
   const [sensorIntervals, setSensorIntervals] = useState({});
 
   const [notification, setNotification] = useState({ message: '', type: '' });
 
-  // ID устройства, которое мы редактируем (или null, если не редактируем)
   const [editDeviceId, setEditDeviceId] = useState(null);
-
-  // Поля редактирования (пример: name, location, sensorInterval)
   const [editName, setEditName] = useState('');
   const [editLocation, setEditLocation] = useState('');
   const [editSensorInterval, setEditSensorInterval] = useState('');
@@ -46,13 +39,11 @@ export default function DevicesPage() {
     fetchAllowedModules();
   }, []);
 
-  // Получаем список устройств вместе с их расписаниями
   const fetchDevices = async () => {
     try {
       const response = await axios.get('/api/devices');
       const devicesData = response.data;
 
-      // Для каждого сенсора извлекаем периодичность из расписаний
       const devicesWithIntervals = await Promise.all(
         devicesData.map(async (device) => {
           if (device.type === 'sensor') {
@@ -68,7 +59,6 @@ export default function DevicesPage() {
                 scheduleId: sensorPeriodic ? sensorPeriodic.id : null,
               };
             } catch (err) {
-              // Если нет расписаний или произошла ошибка, оставляем interval пустым
               return {
                 ...device,
                 sensorInterval: '',
@@ -86,24 +76,15 @@ export default function DevicesPage() {
     }
   };
 
-  // Получаем список доступных модулей с эндпоинта /api/devices/modules
   const fetchAllowedModules = async () => {
     try {
       const response = await axios.get('/api/devices/modules');
-      // Предполагаем, что ответ имеет вид:
-      // {
-      //   sensor: ["moduleA","moduleB"],
-      //   camera: ["moduleA"],
-      //   ...
-      // }
       setAllowedModules(response.data);
     } catch (err) {
-      // Если эндпоинт недоступен — предупреждаем и продолжаем
       setNotification({ message: 'Не удалось загрузить список модулей.', type: 'warning' });
     }
   };
 
-  // Создание нового устройства
   const handleCreateDevice = async (e) => {
     e.preventDefault();
 
@@ -115,11 +96,9 @@ export default function DevicesPage() {
       port: Number(newPort),
     };
 
-    // Установка производительности по умолчанию для определённых типов
     if (['lamp', 'irrigation', 'ventilation'].includes(newType)) {
       payload.performance = newPerformance ? Number(newPerformance) : 100;
     } else {
-      // Для остальных типов производительность не требуется
       payload.performance = null;
     }
 
@@ -127,26 +106,21 @@ export default function DevicesPage() {
       const createResponse = await axios.post('/api/devices', payload);
       const createdDevice = createResponse.data;
 
-      // Если тип устройства сенсор, создаём расписание с интервалом по умолчанию
       if (createdDevice.type === 'sensor') {
         await axios.post(`/api/devices/${createdDevice.id}/schedules`, {
           schedule_type: 'sensor_periodic',
-          interval: 60, // По умолчанию 60 секунд
+          interval: 60,
         });
       }
 
       setNotification({ message: 'Устройство успешно добавлено.', type: 'success' });
-
-      // Очистка полей
       setNewType('sensor');
       setNewName('');
       setNewLocation('');
       setNewModule('');
       setNewPort('');
       setNewPerformance('');
-      // Удалено поле "volume"
 
-      // Обновляем список
       fetchDevices();
     } catch (err) {
       const msg = err.response?.data?.message || 'Ошибка при добавлении устройства.';
@@ -154,7 +128,6 @@ export default function DevicesPage() {
     }
   };
 
-  // Удаление устройства
   const handleDelete = async (id) => {
     if (!window.confirm('Вы уверены, что хотите удалить это устройство?')) return;
     try {
@@ -166,14 +139,11 @@ export default function DevicesPage() {
     }
   };
 
-  // Активация
   const handleActivate = async (id) => {
     try {
       await axios.patch(`/api/devices/${id}/activate`);
       setDevices((prev) =>
-        prev.map((device) =>
-          device.id === id ? { ...device, is_active: true } : device
-        )
+        prev.map((device) => (device.id === id ? { ...device, is_active: true } : device))
       );
       setNotification({ message: 'Устройство активировано.', type: 'success' });
     } catch (err) {
@@ -181,14 +151,11 @@ export default function DevicesPage() {
     }
   };
 
-  // Деактивация
   const handleDeactivate = async (id) => {
     try {
       await axios.patch(`/api/devices/${id}/deactivate`);
       setDevices((prev) =>
-        prev.map((device) =>
-          device.id === id ? { ...device, is_active: false } : device
-        )
+        prev.map((device) => (device.id === id ? { ...device, is_active: false } : device))
       );
       setNotification({ message: 'Устройство деактивировано.', type: 'success' });
     } catch (err) {
@@ -196,7 +163,6 @@ export default function DevicesPage() {
     }
   };
 
-  // Создание/обновление расписания для сенсора (sensor_periodic)
   const handleSetSensorInterval = async (deviceId) => {
     const intervalSeconds = parseInt(sensorIntervals[deviceId], 10);
     if (isNaN(intervalSeconds) || intervalSeconds <= 0) {
@@ -205,15 +171,11 @@ export default function DevicesPage() {
     }
 
     try {
-      // 1. Сначала получаем все расписания данного устройства
       const { data: schedules } = await axios.get(`/api/devices/${deviceId}/schedules`);
-      // 2. Ищем расписание с sensor_periodic
       const oldPeriodic = schedules.find((sch) => sch.schedule_type === 'sensor_periodic');
-      // 3. Если нашли — удаляем
       if (oldPeriodic) {
         await axios.delete(`/api/devices/${deviceId}/schedules/${oldPeriodic.id}`);
       }
-      // 4. Создаём новое расписание sensor_periodic
       await axios.post(`/api/devices/${deviceId}/schedules`, {
         schedule_type: 'sensor_periodic',
         interval: intervalSeconds,
@@ -224,7 +186,6 @@ export default function DevicesPage() {
         type: 'success',
       });
 
-      // Обновляем локальный стейт
       setDevices((prev) =>
         prev.map((device) =>
           device.id === deviceId
@@ -240,7 +201,6 @@ export default function DevicesPage() {
     }
   };
 
-  // --- Редактирование устройства ---
   const handleEditStart = (device) => {
     setEditDeviceId(device.id);
     setEditName(device.name);
@@ -262,17 +222,14 @@ export default function DevicesPage() {
   const handleEditSave = async () => {
     if (!editDeviceId) return;
     try {
-      // Найдём устройство, которое редактируем
       const deviceToEdit = devices.find((device) => device.id === editDeviceId);
       if (!deviceToEdit) throw new Error('Устройство не найдено.');
 
-      // Подготовим данные для обновления
       const payload = {
         name: editName.trim(),
         location: editLocation.trim(),
       };
 
-      // Если устройство сенсор и периодичность изменилась
       if (deviceToEdit.type === 'sensor') {
         const newInterval = parseInt(editSensorInterval, 10);
         if (isNaN(newInterval) || newInterval <= 0) {
@@ -280,33 +237,26 @@ export default function DevicesPage() {
           return;
         }
 
-        // Если периодичность изменилась, обновляем расписание
         if (newInterval !== deviceToEdit.sensorInterval) {
-          // 1. Удаляем старое расписание, если есть
           if (deviceToEdit.scheduleId) {
             await axios.delete(`/api/devices/${editDeviceId}/schedules/${deviceToEdit.scheduleId}`);
           }
-
-          // 2. Создаём новое расписание
-          const createScheduleResponse = await axios.post(`/api/devices/${editDeviceId}/schedules`, {
-            schedule_type: 'sensor_periodic',
-            interval: newInterval,
-          });
-
+          const createScheduleResponse = await axios.post(
+            `/api/devices/${editDeviceId}/schedules`,
+            {
+              schedule_type: 'sensor_periodic',
+              interval: newInterval,
+            }
+          );
           const newSchedule = createScheduleResponse.data;
-
-          // Добавляем информацию о новом расписании в payload, если требуется
-          // В данном случае мы обновляем локальный стейт ниже
           payload.sensorInterval = newInterval;
           payload.scheduleId = newSchedule.id;
         }
       }
 
-      // Отправляем PATCH-запрос на обновление устройства
       await axios.patch(`/api/devices/${editDeviceId}`, payload);
       setNotification({ message: 'Устройство успешно изменено.', type: 'success' });
 
-      // Обновим локальный стейт
       setDevices((prev) =>
         prev.map((dev) => {
           if (dev.id === editDeviceId) {
@@ -326,7 +276,6 @@ export default function DevicesPage() {
         })
       );
 
-      // Сброс режима редактирования
       handleEditCancel();
     } catch (err) {
       const msg = err.response?.data?.message || 'Ошибка при изменении устройства.';
@@ -335,44 +284,29 @@ export default function DevicesPage() {
   };
 
   return (
-    <div style={{ width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="w-screen h-screen flex flex-col">
       <Header />
+      <div className="flex-1 p-4 overflow-auto bg-gray-100">
+        <h2 className="text-xl font-semibold mb-4">Устройства</h2>
 
-      <div style={{ flex: '1 0 auto', padding: '1rem', overflow: 'auto', backgroundColor: '#f0f2f5' }}>
-        <h2>Устройства</h2>
-
-        {/* Панель добавления нового устройства */}
-        <div
-          style={{
-            backgroundColor: '#fff',
-            padding: '1rem',
-            marginBottom: '1rem',
-            borderRadius: '8px',
-            boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-          }}
-        >
-          <h3 style={{ marginTop: 0 }}>Добавить новое устройство</h3>
-          <form onSubmit={handleCreateDevice} style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
-            {/* Тип устройства */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <label htmlFor="type">Тип устройства</label>
+        {/* Форма добавления нового устройства */}
+        <div className="bg-white p-4 mb-4 rounded shadow">
+          <h3 className="text-lg font-semibold mb-2">Добавить новое устройство</h3>
+          <form onSubmit={handleCreateDevice} className="flex flex-wrap gap-4">
+            <div className="flex flex-col">
+              <label htmlFor="type" className="font-medium mb-1">Тип устройства</label>
               <select
                 id="type"
                 value={newType}
                 onChange={(e) => {
                   setNewType(e.target.value);
-                  // Установка производительности по умолчанию или очистка
                   if (['irrigation', 'ventilation', 'lamp'].includes(e.target.value)) {
                     setNewPerformance('100');
                   } else {
                     setNewPerformance('');
                   }
                 }}
-                style={{
-                  padding: '0.3rem',
-                  borderRadius: '4px',
-                  border: '1px solid #ccc',
-                }}
+                className="px-2 py-1 border border-gray-300 rounded"
               >
                 <option value="sensor">sensor</option>
                 <option value="camera">camera</option>
@@ -383,41 +317,38 @@ export default function DevicesPage() {
               </select>
             </div>
 
-            {/* Имя */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <label htmlFor="name">Имя</label>
+            <div className="flex flex-col">
+              <label htmlFor="name" className="font-medium mb-1">Имя</label>
               <input
                 id="name"
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 required
-                style={{ padding: '0.3rem', borderRadius: '4px', border: '1px solid #ccc' }}
+                className="px-2 py-1 border border-gray-300 rounded"
               />
             </div>
 
-            {/* Локация */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <label htmlFor="location">Локация</label>
+            <div className="flex flex-col">
+              <label htmlFor="location" className="font-medium mb-1">Локация</label>
               <input
                 id="location"
                 type="text"
                 value={newLocation}
                 onChange={(e) => setNewLocation(e.target.value)}
                 required
-                style={{ padding: '0.3rem', borderRadius: '4px', border: '1px solid #ccc' }}
+                className="px-2 py-1 border border-gray-300 rounded"
               />
             </div>
 
-            {/* Модуль (список) */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <label htmlFor="module">Модуль</label>
+            <div className="flex flex-col">
+              <label htmlFor="module" className="font-medium mb-1">Модуль</label>
               <select
                 id="module"
                 value={newModule}
                 onChange={(e) => setNewModule(e.target.value)}
                 required
-                style={{ padding: '0.3rem', borderRadius: '4px', border: '1px solid #ccc' }}
+                className="px-2 py-1 border border-gray-300 rounded"
               >
                 <option value="">-- Выберите модуль --</option>
                 {allowedModules[newType]?.length > 0 ? (
@@ -432,9 +363,8 @@ export default function DevicesPage() {
               </select>
             </div>
 
-            {/* Порт */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <label htmlFor="port">Порт</label>
+            <div className="flex flex-col">
+              <label htmlFor="port" className="font-medium mb-1">Порт</label>
               <input
                 id="port"
                 type="number"
@@ -443,19 +373,13 @@ export default function DevicesPage() {
                 value={newPort}
                 onChange={(e) => setNewPort(e.target.value)}
                 required
-                style={{
-                  padding: '0.3rem',
-                  borderRadius: '4px',
-                  border: '1px solid #ccc',
-                  width: '100px',
-                }}
+                className="px-2 py-1 border border-gray-300 rounded w-24"
               />
             </div>
 
-            {/* Производительность (опционально) */}
             {['lamp', 'irrigation', 'ventilation'].includes(newType) && (
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <label htmlFor="performance">Производительность (опц.)</label>
+              <div className="flex flex-col">
+                <label htmlFor="performance" className="font-medium mb-1">Производительность (опц.)</label>
                 <input
                   id="performance"
                   type="number"
@@ -464,29 +388,15 @@ export default function DevicesPage() {
                   value={newPerformance}
                   onChange={(e) => setNewPerformance(e.target.value)}
                   required
-                  style={{
-                    padding: '0.3rem',
-                    borderRadius: '4px',
-                    border: '1px solid #ccc',
-                    width: '100px',
-                  }}
+                  className="px-2 py-1 border border-gray-300 rounded w-24"
                 />
               </div>
             )}
 
-            {/* Удалено поле "Volume (опц.)" */}
-
-            <div style={{ alignSelf: 'flex-end' }}>
+            <div className="flex items-end ml-auto">
               <button
                 type="submit"
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '4px',
-                  border: 'none',
-                  backgroundColor: '#4CAF50',
-                  color: '#fff',
-                  cursor: 'pointer',
-                }}
+                className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
               >
                 Добавить
               </button>
@@ -494,81 +404,56 @@ export default function DevicesPage() {
           </form>
         </div>
 
-        {/* Таблица текущих устройств */}
-        <table
-          border="1"
-          cellPadding="10"
-          style={{
-            width: '100%',
-            borderCollapse: 'collapse',
-            backgroundColor: '#fff',
-          }}
-        >
+        {/* Таблица устройств */}
+        <table className="w-full border-collapse bg-white">
           <thead>
-            <tr>
-              <th>Управление</th>
-              <th>ID</th>
-              <th>Тип</th>
-              <th>Имя</th>
-              <th>Локация</th>
-              <th>Модуль</th>
-              <th>Активно</th>
-              <th>Порт</th>
-              <th>Производительность</th>
-              <th>Периодичность (сек.)</th>
-              <th>Действия</th>
+            <tr className="border-b bg-gray-200">
+              <th className="p-2">Управление</th>
+              <th className="p-2">ID</th>
+              <th className="p-2">Тип</th>
+              <th className="p-2">Имя</th>
+              <th className="p-2">Локация</th>
+              <th className="p-2">Модуль</th>
+              <th className="p-2">Активно</th>
+              <th className="p-2">Порт</th>
+              <th className="p-2">Производительность</th>
+              <th className="p-2">Периодичность (сек.)</th>
+              <th className="p-2">Действия</th>
             </tr>
           </thead>
           <tbody>
             {devices.map((device) => {
               const isEditing = editDeviceId === device.id;
               return (
-                <tr key={device.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                <tr key={device.id} className="border-b hover:bg-gray-50">
+                  <td className="p-2 whitespace-nowrap">
                     {device.is_active ? (
                       <button
                         onClick={() => handleDeactivate(device.id)}
-                        style={{
-                          marginRight: '0.5rem',
-                          padding: '0.3rem 0.6rem',
-                          borderRadius: '4px',
-                          border: 'none',
-                          backgroundColor: '#ff9800',
-                          color: '#fff',
-                          cursor: 'pointer',
-                        }}
+                        className="mr-2 px-2 py-1 bg-orange-500 text-white rounded hover:bg-orange-600"
                       >
                         Деактивировать
                       </button>
                     ) : (
                       <button
                         onClick={() => handleActivate(device.id)}
-                        style={{
-                          marginRight: '0.5rem',
-                          padding: '0.3rem 0.6rem',
-                          borderRadius: '4px',
-                          border: 'none',
-                          backgroundColor: '#4CAF50',
-                          color: '#fff',
-                          cursor: 'pointer',
-                        }}
+                        className="mr-2 px-2 py-1 bg-green-500 text-white rounded hover:bg-green-600"
                       >
                         Активировать
                       </button>
                     )}
                   </td>
 
-                  <td>{device.id}</td>
-                  <td>{device.type}</td>
+                  <td className="p-2">{device.id}</td>
+                  <td className="p-2">{device.type}</td>
 
-                  {/* Имя: если редактируем - инпут, иначе текст */}
-                  <td>
+                  <td className="p-2">
                     {isEditing ? (
                       <input
                         type="text"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
-                        style={{ width: '150px' }}
+                        className="border border-gray-300 rounded px-1 w-36"
                         required
                       />
                     ) : (
@@ -576,14 +461,13 @@ export default function DevicesPage() {
                     )}
                   </td>
 
-                  {/* Локация: если редактируем - инпут, иначе текст */}
-                  <td>
+                  <td className="p-2">
                     {isEditing ? (
                       <input
                         type="text"
                         value={editLocation}
                         onChange={(e) => setEditLocation(e.target.value)}
-                        style={{ width: '150px' }}
+                        className="border border-gray-300 rounded px-1 w-36"
                         required
                       />
                     ) : (
@@ -591,13 +475,16 @@ export default function DevicesPage() {
                     )}
                   </td>
 
-                  <td>{device.module}</td>
-                  <td>{device.is_active ? 'Да' : 'Нет'}</td>
-                  <td>{device.port}</td>
-                  <td>{['lamp', 'irrigation', 'ventilation'].includes(device.type) ? (device.performance ?? '-') : '-'}</td>
+                  <td className="p-2">{device.module}</td>
+                  <td className="p-2">{device.is_active ? 'Да' : 'Нет'}</td>
+                  <td className="p-2">{device.port}</td>
+                  <td className="p-2">
+                    {['lamp', 'irrigation', 'ventilation'].includes(device.type)
+                      ? device.performance ?? '-'
+                      : '-'}
+                  </td>
 
-                  {/* Периодичность для сенсоров */}
-                  <td>
+                  <td className="p-2">
                     {device.type === 'sensor' ? (
                       isEditing ? (
                         <input
@@ -605,7 +492,7 @@ export default function DevicesPage() {
                           min="1"
                           value={editSensorInterval}
                           onChange={(e) => setEditSensorInterval(e.target.value)}
-                          style={{ width: '80px' }}
+                          className="border border-gray-300 rounded px-1 w-20"
                           required
                         />
                       ) : (
@@ -616,17 +503,9 @@ export default function DevicesPage() {
                     )}
                   </td>
 
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    {/* Для сенсора отображаем поле для интервала, если не в режиме редактирования */}
+                  <td className="p-2 whitespace-nowrap">
                     {device.type === 'sensor' && !isEditing && (
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.5rem',
-                          marginBottom: '0.5rem',
-                        }}
-                      >
+                      <div className="flex items-center gap-2 mb-1">
                         <input
                           type="number"
                           min="1"
@@ -638,56 +517,28 @@ export default function DevicesPage() {
                               [device.id]: e.target.value,
                             }))
                           }
-                          style={{
-                            width: '70px',
-                            padding: '0.3rem',
-                            borderRadius: '4px',
-                            border: '1px solid #ccc',
-                          }}
+                          className="border border-gray-300 rounded px-1 w-16"
                         />
                         <button
                           onClick={() => handleSetSensorInterval(device.id)}
-                          style={{
-                            padding: '0.3rem 0.6rem',
-                            borderRadius: '4px',
-                            border: 'none',
-                            backgroundColor: '#2196F3',
-                            color: '#fff',
-                            cursor: 'pointer',
-                          }}
+                          className="px-2 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
                         >
                           Set
                         </button>
                       </div>
                     )}
 
-                    {/* Кнопки редактирования/сохранения/отмены/удаления */}
                     {isEditing ? (
                       <>
                         <button
                           onClick={handleEditSave}
-                          style={{
-                            marginRight: '0.5rem',
-                            padding: '0.3rem 0.6rem',
-                            borderRadius: '4px',
-                            border: 'none',
-                            backgroundColor: '#2196F3',
-                            color: '#fff',
-                            cursor: 'pointer',
-                          }}
+                          className="mr-2 px-2 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
                         >
                           Сохранить
                         </button>
                         <button
                           onClick={handleEditCancel}
-                          style={{
-                            padding: '0.3rem 0.6rem',
-                            borderRadius: '4px',
-                            border: 'none',
-                            backgroundColor: '#ccc',
-                            color: '#000',
-                            cursor: 'pointer',
-                          }}
+                          className="px-2 py-1 bg-gray-300 rounded hover:bg-gray-400"
                         >
                           Отмена
                         </button>
@@ -696,28 +547,13 @@ export default function DevicesPage() {
                       <>
                         <button
                           onClick={() => handleEditStart(device)}
-                          style={{
-                            marginRight: '0.5rem',
-                            padding: '0.3rem 0.6rem',
-                            borderRadius: '4px',
-                            border: 'none',
-                            backgroundColor: '#2196F3',
-                            color: '#fff',
-                            cursor: 'pointer',
-                          }}
+                          className="mr-2 px-2 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
                         >
                           Изменить
                         </button>
                         <button
                           onClick={() => handleDelete(device.id)}
-                          style={{
-                            padding: '0.3rem 0.6rem',
-                            borderRadius: '4px',
-                            border: 'none',
-                            backgroundColor: '#f44336',
-                            color: '#fff',
-                            cursor: 'pointer',
-                          }}
+                          className="px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600"
                         >
                           Удалить
                         </button>
@@ -740,3 +576,4 @@ export default function DevicesPage() {
     </div>
   );
 }
+

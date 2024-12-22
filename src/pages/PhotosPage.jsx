@@ -7,7 +7,6 @@ import Notification from '../components/Notification';
 
 export default function PhotosPage() {
   const [photos, setPhotos] = useState([]);
-  const [error, setError] = useState(null);
   const [notification, setNotification] = useState({ message: '', type: '' });
 
   useEffect(() => {
@@ -16,7 +15,7 @@ export default function PhotosPage() {
 
   const fetchPhotos = async () => {
     try {
-      const response = await axios.get('/api/photos'); // измените на актуальный путь
+      const response = await axios.get('/api/photos');
       setPhotos(response.data);
     } catch (err) {
       setNotification({ message: 'Не удалось загрузить фотографии.', type: 'error' });
@@ -24,23 +23,35 @@ export default function PhotosPage() {
   };
 
   return (
-    <div style={{ width: '100vw', height: '100vh', display:'flex', flexDirection:'column' }}>
+    <div className="w-screen h-screen flex flex-col">
       <Header />
-      <div style={{ flex:'1 0 auto', padding:'1rem', overflow:'auto', backgroundColor: '#f0f2f5' }}>
-        <h2>Фото</h2>
-        {error && <div style={{ color: 'red' }}>{error}</div>}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
-          {photos.map(photo => (
-            <div key={photo.id} style={{ border: '1px solid #ccc', padding: '0.5rem', borderRadius: '8px', backgroundColor: '#fff' }}>
-              <img src={photo.url} alt={`Фото ${photo.id}`} style={{ maxWidth: '200px', maxHeight: '200px', borderRadius: '4px' }} />
-              <div>Устройство: {photo.device_name}</div>
-              <div>Время: {new Date(photo.timestamp).toLocaleString()}</div>
+      <div className="flex-1 p-4 overflow-auto bg-gray-100">
+        <h2 className="text-xl font-semibold mb-4">Фото</h2>
+        <div className="flex flex-wrap gap-4">
+          {photos.map((photo) => (
+            <div
+              key={photo.id}
+              className="border border-gray-300 p-2 rounded bg-white flex flex-col items-center"
+            >
+              <img
+                src={photo.url}
+                alt={`Фото ${photo.id}`}
+                className="max-w-xs max-h-52 rounded mb-2"
+              />
+              <div className="text-sm text-gray-700">Устройство: {photo.device_name}</div>
+              <div className="text-sm text-gray-500">
+                Время: {new Date(photo.timestamp).toLocaleString()}
+              </div>
             </div>
           ))}
         </div>
       </div>
       <Footer />
-      <Notification message={notification.message} type={notification.type} onClose={() => setNotification({ message: '', type: '' })} />
+      <Notification
+        message={notification.message}
+        type={notification.type}
+        onClose={() => setNotification({ message: '', type: '' })}
+      />
     </div>
   );
 }
