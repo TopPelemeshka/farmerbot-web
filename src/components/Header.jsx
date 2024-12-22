@@ -29,11 +29,6 @@ export default function Header() {
         <h1 style={{fontSize:'1.5rem'}}>ФермерБот</h1>
       </div>
       <div style={{display:'flex', alignItems:'center', position:'relative'}}>
-        <input 
-          value={key || ''}
-          readOnly
-          style={{fontSize:'1rem', padding:'0.5rem', marginRight:'1rem', width:'300px'}}
-        />
         <span style={{marginRight:'1rem'}}>{getRoleIcon(role)}</span>
         <button onClick={logout} style={{fontSize:'1rem', padding:'0.5rem 1rem'}}>Выход</button>
       </div>

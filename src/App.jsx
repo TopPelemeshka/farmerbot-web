@@ -8,7 +8,8 @@ import Dashboard from './pages/Dashboard';
 import DevicesPage from './pages/DevicesPage';
 import StatisticsPage from './pages/StatisticsPage';
 import IrrigationPage from './pages/IrrigationPage';
-import LampsPage from './pages/LampsPage';
+import VentilationPage from './pages/VentilationPage';
+import LightingPage from './pages/LightingPage';
 import PhotosPage from './pages/PhotosPage';
 import KeysManagementPage from './pages/KeysManagementPage';
 import NotFound from './pages/NotFound';
@@ -31,7 +32,8 @@ export default function App() {
         <Route path="/devices" element={<PrivateRoute><DevicesPage/></PrivateRoute>} />
         <Route path="/statistics" element={<PrivateRoute><StatisticsPage/></PrivateRoute>} />
         <Route path="/irrigation" element={<PrivateRoute><IrrigationPage/></PrivateRoute>} />
-        <Route path="/lamps" element={<PrivateRoute><LampsPage/></PrivateRoute>} />
+        <Route path="/lighting" element={<PrivateRoute><LightingPage/></PrivateRoute>} />
+        <Route path="/ventilation" element={<PrivateRoute><VentilationPage/></PrivateRoute>} />
         <Route path="/photos" element={<PrivateRoute><PhotosPage/></PrivateRoute>} />
         <Route path="/keys" element={<PrivateRoute><KeysManagementPage/></PrivateRoute>} />
         <Route path="*" element={<NotFound />} />
