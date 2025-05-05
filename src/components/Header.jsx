@@ -1,50 +1,36 @@
-// src/components/Header.jsx
 import React from 'react';
-import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
+import useAuthStore from '../store/authStore';
+import { IconLogout, IconUserCircle } from '@tabler/icons-react';
 
-export default function Header() {
-  const { role, logout } = useAuth();
+const Header = () => {
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
 
-  const getRoleIcon = (r) => {
-    if (!r) return '❌';
-    switch (r) {
-      case 'admin':
-        return '👑';
-      case 'management':
-        return '🛠️';
-      case 'read_only':
-        return '👀';
-      default:
-        return '❓';
-    }
-  };
-
-  // Клик по лого или названию ведёт на главную
-  const goHome = () => {
-    navigate('/');
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
   };
 
   return (
-    <header className="bg-green-700 text-white px-4 py-3 flex justify-between items-center shadow-md">
-      <div
-        className="flex items-center cursor-pointer hover:opacity-90 transition-opacity"
-        onClick={goHome}
-      >
-        {/* Логотип (загружаем в папку /public/logo.png, либо любую другую) */}
-        <img src="/logo.png" alt="Лого" className="w-10 h-10 mr-3" />
-        <h1 className="text-lg font-bold tracking-wide">ФермерБот</h1>
-      </div>
+    <header className="h-16 bg-white dark:bg-gray-800 shadow-md flex items-center justify-end px-6">
       <div className="flex items-center">
-        <span className="mr-4 text-2xl">{getRoleIcon(role)}</span>
+        <IconUserCircle size={24} className="mr-2 text-gray-600 dark:text-gray-300" />
+        <span className="text-gray-700 dark:text-gray-200 mr-4">
+          {user?.username || 'Пользователь'} ({user?.role || 'Роль'})
+        </span>
         <button
-          onClick={logout}
-          className="px-4 py-2 text-base border border-white rounded hover:bg-green-600 transition-colors"
+          onClick={handleLogout}
+          className="flex items-center px-3 py-1 bg-red-500 hover:bg-red-600 text-white rounded-md text-sm transition-colors"
+          title="Выйти"
         >
+          <IconLogout size={18} className="mr-1" />
           Выход
         </button>
       </div>
     </header>
   );
-}
+};
+
+export default Header;

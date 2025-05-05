@@ -1,115 +1,57 @@
-// src/App.jsx
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { useAuth } from './hooks/useAuth';
-
+import React, { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
+import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
-import Dashboard from './pages/Dashboard';
-import DevicesPage from './pages/DevicesPage';
-import StatisticsPage from './pages/StatisticsPage';
-import IrrigationPage from './pages/IrrigationPage';
-import VentilationPage from './pages/VentilationPage';
-import LightingPage from './pages/LightingPage';
-import PhotosPage from './pages/PhotosPage';
-import KeysManagementPage from './pages/KeysManagementPage';
-import NotFound from './pages/NotFound';
-import DocumentationPage from './pages/DocumentationPage'; // <-- новый импорт
+import DashboardPage from './pages/DashboardPage';
+import PrivateRoute from './components/PrivateRoute';
+import useAuthStore from './store/authStore';
 
-function PrivateRoute({ children }) {
-  const { isAuthenticated } = useAuth();
-  return isAuthenticated ? children : <Navigate to="/login" />;
-}
+// Заглушки для страниц админки (пока не созданы)
+const AdminUsersPage = () => <div className="p-4 text-xl">Страница управления пользователями (Admin)</div>;
+const AdminKeysPage = () => <div className="p-4 text-xl">Страница управления API ключами (Admin)</div>;
 
-export default function App() {
+function App() {
+  const checkAuth = useAuthStore((state) => state.checkAuth);
+  const userRole = useAuthStore((state) => state.user?.role);
+
+  useEffect(() => {
+    checkAuth(); // Проверяем состояние аутентификации при запуске
+  }, [checkAuth]);
+
   return (
-    <Router>
+    <BrowserRouter>
+      <Toaster position="top-right" reverseOrder={false} />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
 
-        <Route
-          path="/"
-          element={
-            <PrivateRoute>
-              <Dashboard />
-            </PrivateRoute>
-          }
-        />
+        {/* Защищенные маршруты с использованием Layout */}
+        <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
+          <Route path="/" element={<DashboardPage />} />
 
-        <Route
-          path="/devices"
-          element={
-            <PrivateRoute>
-              <DevicesPage />
-            </PrivateRoute>
-          }
-        />
+          {/* Маршруты только для Админа */}
+          {userRole === 'admin' && (
+            <>
+              <Route path="/admin/users" element={<AdminUsersPage />} />
+              <Route path="/admin/keys" element={<AdminKeysPage />} />
+            </>
+          )}
 
-        <Route
-          path="/statistics"
-          element={
-            <PrivateRoute>
-              <StatisticsPage />
-            </PrivateRoute>
-          }
-        />
+          {/* Маршруты для Менеджмента и Админа (пример) */}
+          {/* {(userRole === 'management' || userRole === 'admin') && (
+            <Route path="/devices" element={<DevicesPage />} /> // Пример будущей страницы
+          )} */}
 
-        <Route
-          path="/irrigation"
-          element={
-            <PrivateRoute>
-              <IrrigationPage />
-            </PrivateRoute>
-          }
-        />
+          {/* Обработка ненайденных защищенных маршрутов */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
 
-        <Route
-          path="/lighting"
-          element={
-            <PrivateRoute>
-              <LightingPage />
-            </PrivateRoute>
-          }
-        />
+        {/* Если нужно общее перенаправление для неаутентифицированных */}
+        {/* <Route path="*" element={<Navigate to="/login" replace />} /> */}
 
-        <Route
-          path="/ventilation"
-          element={
-            <PrivateRoute>
-              <VentilationPage />
-            </PrivateRoute>
-          }
-        />
-
-        <Route
-          path="/photos"
-          element={
-            <PrivateRoute>
-              <PhotosPage />
-            </PrivateRoute>
-          }
-        />
-
-        <Route
-          path="/keys"
-          element={
-            <PrivateRoute>
-              <KeysManagementPage />
-            </PrivateRoute>
-          }
-        />
-
-        {/* Новый маршрут для документации */}
-        <Route
-          path="/documentation"
-          element={
-            <PrivateRoute>
-              <DocumentationPage />
-            </PrivateRoute>
-          }
-        />
-
-        <Route path="*" element={<NotFound />} />
       </Routes>
-    </Router>
+    </BrowserRouter>
   );
 }
+
+export default App;

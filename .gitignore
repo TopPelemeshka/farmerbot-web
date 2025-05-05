@@ -1,4 +1,12 @@
-# Logs
+# Локальные файлы окружения
+.env
+.env.*
+!.env.example
+
+# Зависимости
+node_modules/
+
+# Логи
 logs
 *.log
 npm-debug.log*
@@ -7,18 +15,38 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# Кэш инструментов разработки
+.npm
+.node_repl_history
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
+# Директория сборки Vite
+dist/
+# Кэш Vite
+# Обычно находится в node_modules, но на всякий случай, если будет вынесен
+.vite/
+/node_modules/.vite/
+
+# Файлы IDE
 .idea
-.DS_Store
+.vscode/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# Файлы OS
+.DS_Store
+Thumbs.db
+
+# Отчеты о покрытии тестами
+coverage/
+.nyc_output/
+
+# Выходные файлы билдов и бандлеров
+build/
+dist/
+*.tsbuildinfo
+
+# Другое
+.eslintcache
