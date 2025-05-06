@@ -1,6 +1,8 @@
+// src/store/authStore.js
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import api from '../services/api'; // Импортируем настроенный axios
+// import api from '../services/api'; // Можно удалить импорт api
+import { loginUser } from '../services/api'; // Импортируем конкретную функцию
 import { toast } from 'react-hot-toast';
 
 const useAuthStore = create(
@@ -16,9 +18,8 @@ const useAuthStore = create(
       login: async (username, password) => {
         set({ isLoading: true, error: null });
         try {
-          // Запрос на /api/auth/login НЕ должен содержать x-api-key или Authorization
-          // Наш interceptor в api.js это учтет
-          const response = await api.post('/auth/login', { username, password });
+          // Используем импортированную функцию
+          const response = await loginUser(username, password);
 
           if (response.data && response.data.token && response.data.user) {
             const { token, user } = response.data;
@@ -30,15 +31,17 @@ const useAuthStore = create(
               error: null,
             });
             toast.success(`Добро пожаловать, ${user.username}!`);
-            // Перенаправление будет в компоненте LoginPage
             return true; // Сигнал для компонента об успехе
           } else {
-            throw new Error("Некорректный ответ от сервера");
+            // Это не должно произойти, если BFF работает корректно
+            console.error("Некорректный ответ от BFF при логине:", response.data);
+            throw new Error("Некорректный ответ от сервера аутентификации");
           }
         } catch (err) {
+          // Ошибки теперь приходят от BFF, но коды должны быть те же (401/400/500)
           const errorMessage = err.response?.status === 401
-            ? 'Неверный логин или пароль.'
-            : err.response?.data?.message || 'Ошибка входа. Попробуйте снова.';
+            ? 'Неверный логин или пароль.' // Сообщение от API FarmerBot, проксированное BFF
+            : err.response?.data?.message || 'Ошибка входа. Попробуйте снова.'; // Сообщение от BFF или общее
 
           set({
             isLoading: false,
@@ -49,10 +52,8 @@ const useAuthStore = create(
           });
           toast.error(errorMessage);
           return false; // Сигнал для компонента об ошибке
-        } finally {
-           // Убираем isLoading в любом случае, если не return true/false раньше
-           // Но лучше оставить set({isLoading: false}) в блоках try/catch
         }
+        // isLoading уже обработан в try/catch
       },
 
       logout: () => {
@@ -63,41 +64,24 @@ const useAuthStore = create(
           isLoading: false,
           error: null,
         });
-        // localStorage очистится автоматически благодаря middleware persist
         toast.success('Вы вышли из системы.');
-        // Перенаправление будет в компоненте Header или где вызывается logout
       },
 
-      // Простая проверка при загрузке (без валидации на сервере для упрощения)
-      // Middleware persist автоматически загрузит данные из localStorage
+      // checkAuth остается без изменений, т.к. просто читает localStorage
       checkAuth: () => {
-        // Состояние уже должно быть восстановлено из localStorage middleware'ом persist
         const token = get().token;
         const user = get().user;
         if (token && user) {
              set({ isLoggedIn: true });
-             console.log("Auth state restored from localStorage:", { token, user });
+             console.log("Auth state restored from localStorage:", { user });
         } else {
-             set({ isLoggedIn: false, user: null, token: null }); // Убедимся, что все чисто
+             set({ isLoggedIn: false, user: null, token: null });
         }
-        // Для более надежной проверки можно добавить вызов /api/auth/validate-token
-        // const validateToken = async () => {
-        //   try {
-        //     const response = await api.post('/auth/validate-token'); // Отправится с токеном из interceptor
-        //     set({ user: response.data, isLoggedIn: true });
-        //   } catch (error) {
-        //     console.error("Token validation failed:", error);
-        //     get().logout();
-        //   }
-        // }
-        // if (token) validateToken();
       },
     }),
     {
-      name: 'auth-storage', // Имя ключа в localStorage
-      storage: createJSONStorage(() => localStorage), // Указываем localStorage
-      // Можно указать, какие части состояния сохранять:
-      // partialize: (state) => ({ token: state.token, user: state.user }),
+      name: 'auth-storage',
+      storage: createJSONStorage(() => localStorage),
     }
   )
 );
