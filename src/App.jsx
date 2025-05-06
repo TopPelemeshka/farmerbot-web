@@ -1,3 +1,4 @@
+// src/App.jsx
 import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
@@ -7,6 +8,13 @@ import DashboardPage from './pages/DashboardPage';
 import PrivateRoute from './components/PrivateRoute';
 import useAuthStore from './store/authStore';
 
+// Страницы Устройств
+import DeviceListPage from './pages/devices/DeviceListPage';
+import DeviceDetailPage from './pages/devices/DeviceDetailPage';
+import DeviceCreatePage from './pages/devices/DeviceCreatePage';
+import DeviceEditPage from './pages/devices/DeviceEditPage';
+
+
 // Заглушки для страниц админки (пока не созданы)
 const AdminUsersPage = () => <div className="p-4 text-xl">Страница управления пользователями (Admin)</div>;
 const AdminKeysPage = () => <div className="p-4 text-xl">Страница управления API ключами (Admin)</div>;
@@ -14,10 +22,14 @@ const AdminKeysPage = () => <div className="p-4 text-xl">Страница упр
 function App() {
   const checkAuth = useAuthStore((state) => state.checkAuth);
   const userRole = useAuthStore((state) => state.user?.role);
+  const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
+
 
   useEffect(() => {
-    checkAuth(); // Проверяем состояние аутентификации при запуске
-  }, [checkAuth]);
+    if (!isLoggedIn) { // Проверяем только если еще не залогинены, чтобы избежать лишних вызовов
+      checkAuth();
+    }
+  }, [checkAuth, isLoggedIn]);
 
   return (
     <BrowserRouter>
@@ -25,9 +37,23 @@ function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
 
-        {/* Защищенные маршруты с использованием Layout */}
         <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
           <Route path="/" element={<DashboardPage />} />
+          
+          {/* Маршруты Устройств (доступны всем залогиненным) */}
+          <Route path="/devices" element={<DeviceListPage />} />
+          <Route path="/devices/new" element={
+            (userRole === 'admin' || userRole === 'management') 
+            ? <DeviceCreatePage /> 
+            : <Navigate to="/devices" replace />
+          } />
+          <Route path="/devices/:id" element={<DeviceDetailPage />} />
+          <Route path="/devices/:id/edit" element={
+             (userRole === 'admin' || userRole === 'management') 
+             ? <DeviceEditPage /> 
+             : <Navigate to="/devices" replace />
+          } />
+
 
           {/* Маршруты только для Админа */}
           {userRole === 'admin' && (
@@ -36,18 +62,9 @@ function App() {
               <Route path="/admin/keys" element={<AdminKeysPage />} />
             </>
           )}
-
-          {/* Маршруты для Менеджмента и Админа (пример) */}
-          {/* {(userRole === 'management' || userRole === 'admin') && (
-            <Route path="/devices" element={<DevicesPage />} /> // Пример будущей страницы
-          )} */}
-
-          {/* Обработка ненайденных защищенных маршрутов */}
+          
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
-
-        {/* Если нужно общее перенаправление для неаутентифицированных */}
-        {/* <Route path="*" element={<Navigate to="/login" replace />} /> */}
 
       </Routes>
     </BrowserRouter>

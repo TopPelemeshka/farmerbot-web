@@ -1,6 +1,7 @@
+// src/components/Sidebar.jsx
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { IconHome, IconLeaf, IconSettings, IconUsers, IconLockAccess } from '@tabler/icons-react';
+import { IconHome, IconLeaf, IconSettings, IconUsers, IconLockAccess, IconDeviceDesktopCog } from '@tabler/icons-react'; // Добавили IconDeviceDesktopCog
 import useAuthStore from '../store/authStore';
 
 const Sidebar = () => {
@@ -8,17 +9,17 @@ const Sidebar = () => {
 
   const commonLinks = [
     { to: '/', label: 'Главная', icon: IconHome },
+    { to: '/devices', label: 'Устройства', icon: IconDeviceDesktopCog }, // Добавлена ссылка на Устройства
   ];
 
   const managementLinks = [
-     // Добавить ссылки для управления устройствами, сценариями и т.д. позже
-     // { to: '/devices', label: 'Устройства', icon: IconSettings },
+     // { to: '/scenarios', label: 'Сценарии', icon: IconScript }, // Пример для будущего
   ];
 
   const adminLinks = [
      { to: '/admin/users', label: 'Пользователи', icon: IconUsers },
      { to: '/admin/keys', label: 'API Ключи', icon: IconLockAccess },
-     // Добавить ссылки на логи, настройки и т.д. позже
+     // { to: '/admin/logs', label: 'Логи', icon: IconFileText }, // Пример для будущего
   ];
 
   let linksToShow = [...commonLinks];
@@ -40,7 +41,7 @@ const Sidebar = () => {
           <NavLink
             key={link.to}
             to={link.to}
-            end // Для точного совпадения на главной '/'
+            end={link.to === '/'} // Для точного совпадения на главной '/'
             className={({ isActive }) =>
               `flex items-center px-4 py-2 rounded-md text-base font-medium transition-colors duration-150 ease-in-out ${
                 isActive
