@@ -1,6 +1,6 @@
 // src/pages/devices/DeviceCreatePage.jsx
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import * as api from '../../services/api';
 import Spinner from '../../components/Spinner';
@@ -16,13 +16,15 @@ const DeviceCreatePage = () => {
     module: '',
     interface_type: '',
     interface_config: {},
-    performance: null, // или 0, если нужно
+    performance: null,
     port: null,
   });
   const [isLoading, setIsLoading] = useState(false);
   const [definitions, setDefinitions] = useState({ modules: {}, interfaces: {} });
   const [isDefsLoading, setIsDefsLoading] = useState(true);
+  
   const navigate = useNavigate();
+  const location = useLocation(); // Для получения prefill данных
 
   useEffect(() => {
     const fetchDefinitions = async () => {
@@ -44,7 +46,30 @@ const DeviceCreatePage = () => {
       }
     };
     fetchDefinitions();
-  }, []);
+
+    // Логика для prefill из WebcamListPage
+    const { prefillDevice } = location.state || {};
+    if (prefillDevice) {
+      console.log("[DeviceCreatePage] Получены данные для предзаполнения:", prefillDevice);
+      setFormData(prev => {
+        const updatedFormData = {
+          ...prev,
+          ...prefillDevice,
+          interface_config: {
+            ...(prev.interface_config || {}),
+            ...(prefillDevice.interface_config || {})
+          },
+          performance: prefillDevice.performance === '' || prefillDevice.performance === undefined ? null : Number(prefillDevice.performance),
+          port: prefillDevice.port === '' || prefillDevice.port === undefined ? null : Number(prefillDevice.port),
+        };
+        console.log("[DeviceCreatePage] Форма после предзаполнения:", updatedFormData);
+        return updatedFormData;
+      });
+      // Очищаем state, чтобы не использовать его повторно при возврате на страницу или обновлении
+      navigate(location.pathname, { replace: true, state: {} }); 
+    }
+
+  }, [location, navigate]); // Добавили location и navigate в зависимости
 
   const availableModules = useMemo(() => {
     if (formData.type && definitions.modules[formData.type]) {
@@ -69,24 +94,34 @@ const DeviceCreatePage = () => {
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
-    if (name === "type") { // При смене типа устройства, сбрасываем модуль и конфиг интерфейса
-        setFormData(prev => ({ ...prev, [name]: value, module: '', interface_config: {} }));
-    } else if (name === "interface_type") { // При смене типа интерфейса, сбрасываем его конфиг
-         setFormData(prev => ({ ...prev, [name]: value, interface_config: {} }));
-    } else {
-        setFormData(prev => ({
-        ...prev,
-        [name]: type === 'checkbox' ? checked : (name === 'performance' || name === 'port') && value === '' ? null : value,
-        }));
+    let processedValue = type === 'checkbox' ? checked : value;
+
+    if (name === "type") {
+        setFormData(prev => ({ ...prev, [name]: processedValue, module: '', interface_config: {} }));
+    } else if (name === "interface_type") {
+         setFormData(prev => ({ ...prev, [name]: processedValue, interface_config: {} }));
+    } else if (name === 'performance' || name === 'port') {
+        processedValue = value === '' ? null : Number(value); // Преобразуем в число или null
+        setFormData(prev => ({ ...prev, [name]: processedValue }));
+    }
+     else {
+        setFormData(prev => ({ ...prev, [name]: processedValue }));
     }
   };
 
   const handleInterfaceConfigChange = (fieldName, value) => {
     let parsedValue = value;
     const fieldDef = interfaceConfigFields.find(f => f.name === fieldName);
+    
     if (fieldDef) {
-        if (fieldDef.type === 'number') parsedValue = value === '' ? null : parseFloat(value);
-        if (fieldDef.type === 'boolean') parsedValue = value === 'true';
+        if (fieldDef.type === 'number') {
+            parsedValue = value === '' ? (fieldDef.default !== undefined ? fieldDef.default : null) : parseFloat(value);
+        } else if (fieldDef.type === 'boolean') {
+            // Для select 'true'/'false'
+            if (value === 'true') parsedValue = true;
+            else if (value === 'false') parsedValue = false;
+            else parsedValue = (fieldDef.default !== undefined ? fieldDef.default : null); // если пустое значение
+        }
     }
 
     setFormData(prev => ({
@@ -102,25 +137,33 @@ const DeviceCreatePage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isPerformanceRequired && (formData.performance === null || formData.performance === '')) {
-        toast.error(`Поле "Производительность" обязательно для типа устройства "${formData.type}".`);
+    if (isPerformanceRequired && (formData.performance === null || formData.performance === '' || Number(formData.performance) < 0)) {
+        toast.error(`Поле "Производительность" обязательно и должно быть >= 0 для типа устройства "${formData.type}".`);
         return;
     }
 
     setIsLoading(true);
     try {
-      // Удаляем пустые/null значения из interface_config, если они не обязательны и не установлены
       const cleanInterfaceConfig = { ...formData.interface_config };
       interfaceConfigFields.forEach(field => {
+        // Удаляем пустые/null значения из interface_config, если они не обязательны И не были явно установлены (т.е. равны дефолту или пустые)
+        // Оставляем поле, если оно обязательно, или если оно было изменено от значения по умолчанию (даже на пустую строку, если это разрешено типом)
+        // API должен сам обработать дефолты, если поля не переданы
         if (!field.required && (cleanInterfaceConfig[field.name] === null || cleanInterfaceConfig[field.name] === '')) {
-            delete cleanInterfaceConfig[field.name];
+             // Если было значение по умолчанию и оно не пустая строка, и текущее значение пустая строка - это явное удаление
+             if (!(field.default !== undefined && field.default !== '' && cleanInterfaceConfig[field.name] === '')) {
+                delete cleanInterfaceConfig[field.name];
+             }
         }
       });
 
-      const payload = { ...formData, interface_config: cleanInterfaceConfig };
-      if (payload.performance === '') payload.performance = null;
-      if (payload.port === '') payload.port = null;
-
+      const payload = { 
+        ...formData, 
+        interface_config: cleanInterfaceConfig,
+        // Убедимся, что числовые поля отправляются как числа или null
+        performance: formData.performance === null || formData.performance === '' ? null : Number(formData.performance),
+        port: formData.port === null || formData.port === '' ? null : Number(formData.port),
+       };
 
       await api.createDevice(payload);
       toast.success('Устройство успешно создано!');
@@ -188,7 +231,7 @@ const DeviceCreatePage = () => {
                     className="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-md shadow-sm focus:outline-none focus:ring-primary-light focus:border-primary-light sm:text-sm"/>
                 </div>
             )}
-             {!isPerformanceRequired && formData.type && ( // Опциональная производительность
+             {!isPerformanceRequired && formData.type && ( 
                  <div>
                     <label htmlFor="performance" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Производительность (опционально)</label>
                     <input type="number" name="performance" id="performance" value={formData.performance ?? ''} onChange={handleInputChange} min="0" step="any"
@@ -231,10 +274,10 @@ const DeviceCreatePage = () => {
                         id={`iface-${field.name}`}
                         value={formData.interface_config[field.name] === undefined ? (field.default !== undefined ? String(field.default) : '') : String(formData.interface_config[field.name])}
                         onChange={(e) => handleInterfaceConfigChange(field.name, e.target.value)}
-                        required={field.required}
+                        // required={field.required} // select не очень хорошо работает с required HTML5, валидация при сабмите
                         className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-primary-light focus:border-primary-light sm:text-sm rounded-md"
                     >
-                        <option value="">{field.required ? 'Выберите...' : (field.default !== undefined ? `По умолчанию: ${field.default}` : '(не указано)')}</option>
+                        <option value="">{field.default !== undefined ? `По умолчанию: ${String(field.default)}` : '(не указано)'}</option>
                         <option value="true">Да (true)</option>
                         <option value="false">Нет (false)</option>
                     </select>
@@ -244,11 +287,11 @@ const DeviceCreatePage = () => {
                         id={`iface-${field.name}`}
                         value={formData.interface_config[field.name] === undefined ? (field.default !== undefined ? field.default : '') : formData.interface_config[field.name]}
                         onChange={(e) => handleInterfaceConfigChange(field.name, e.target.value)}
-                        required={field.required}
+                        // required={field.required}
                         className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-primary-light focus:border-primary-light sm:text-sm rounded-md"
                     >
-                         <option value="">{field.required ? 'Выберите...' : (field.default !== undefined ? `По умолчанию: ${field.default}` : '(не указано)')}</option>
-                         {field.options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                         <option value="">{field.default !== undefined ? `По умолчанию: ${field.default}` : '(не указано)'}</option>
+                         {field.options.map(opt => <option key={String(opt)} value={String(opt)}>{String(opt)}</option>)}
                     </select>
                    ) : (
                     <input
@@ -257,7 +300,7 @@ const DeviceCreatePage = () => {
                         id={`iface-${field.name}`}
                         value={formData.interface_config[field.name] === undefined ? (field.default !== undefined ? field.default : '') : formData.interface_config[field.name]}
                         onChange={(e) => handleInterfaceConfigChange(field.name, e.target.value)}
-                        required={field.required}
+                        // required={field.required}
                         min={field.min}
                         max={field.max}
                         step={field.type === 'number' ? 'any' : undefined}
@@ -275,7 +318,7 @@ const DeviceCreatePage = () => {
         <div className="pt-6 border-t border-gray-200 dark:border-gray-700 flex justify-end">
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || isDefsLoading}
             className="bg-primary hover:bg-primary-dark text-white font-medium py-2 px-4 rounded-md flex items-center transition-colors disabled:opacity-50"
           >
             {isLoading ? <Spinner size="h-5 w-5 mr-2"/> : <IconDeviceFloppy size={20} className="mr-2" />}

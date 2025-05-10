@@ -3,60 +3,40 @@ import axios from 'axios';
 import useAuthStore from '../store/authStore';
 import { toast } from 'react-hot-toast';
 
-// URL Веб-сервера (BFF) из переменных окружения
 const VITE_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
-
 console.log(`[API Service] Используется базовый URL BFF: ${VITE_API_BASE_URL}`);
 
 const api = axios.create({
-    baseURL: VITE_API_BASE_URL, // Теперь URL указывает на BFF
+    baseURL: VITE_API_BASE_URL,
 });
 
-// --- Request Interceptor ---
-// Добавляет JWT для запросов к BFF (кроме логина)
 api.interceptors.request.use(
   (config) => {
-    // Не добавляем заголовки для эндпоинта входа
     if (config.url?.endsWith('/auth/login')) {
-      console.debug('[API Interceptor] Пропуск добавления Authorization для /auth/login');
       return config;
     }
-
-    const { token } = useAuthStore.getState(); // Получаем актуальный токен
-
+    const { token } = useAuthStore.getState();
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
-      console.debug('[API Interceptor] Добавлен заголовок Authorization для запроса к BFF');
-    } else {
-       console.debug('[API Interceptor] JWT токен отсутствует, заголовок Authorization не добавлен.');
-       // ВАЖНО: Если токена нет, BFF вернет 401 для защищенных маршрутов /proxy/*
     }
-
-    // Удаляем x-api-key, если он был (НЕ ДОЛЖЕН БЫТЬ)
     delete config.headers['x-api-key'];
-
     return config;
   },
   (error) => {
-    console.error('[API Interceptor] Ошибка в request interceptor:', error);
     return Promise.reject(error);
   }
 );
 
-// --- Response Interceptor ---
-// Обрабатывает ошибки 401 от BFF для авто-выхода
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    console.error('[API Interceptor] Ошибка в response interceptor:', error.response?.status, error.response?.data || error.message);
     if (error.response?.status === 401 && !error.config.url?.endsWith('/auth/login')) {
       const { isLoggedIn, logout } = useAuthStore.getState();
       if (isLoggedIn) {
-         console.warn('[API Interceptor] Получен ответ 401 от BFF, выполняем выход...');
          toast.error('Ваша сессия истекла или недействительна. Пожалуйста, войдите снова.');
          logout();
          setTimeout(() => {
-             window.location.href = '/login';
+             window.location.replace('/login'); 
          }, 1500);
       }
     }
@@ -64,17 +44,11 @@ api.interceptors.response.use(
   }
 );
 
-// ============================================================================
-// Функции-обертки для вызовов API через BFF
-// ВАЖНО: Все URL теперь начинаются с '/proxy', если они обращаются к FarmerBot API
-// ============================================================================
-
 // --- Аутентификация ---
 export const loginUser = (username, password) => api.post('/auth/login', { username, password });
-// export const validateToken = () => api.post('/auth/validate-token'); // Этот эндпоинт не проксируется, его вызывает BFF
 
 // --- Устройства ---
-export const getDevices = () => api.get('/proxy/devices');
+export const getDevices = (params) => api.get('/proxy/devices', { params }); // Добавлен params
 export const getDeviceById = (id) => api.get(`/proxy/devices/${id}`);
 export const createDevice = (data) => api.post('/proxy/devices', data);
 export const updateDevice = (id, data) => api.patch(`/proxy/devices/${id}`, data);
@@ -85,6 +59,7 @@ export const getDeviceStatus = (id) => api.get(`/proxy/devices/${id}/status`);
 export const getDeviceHistory = (id, params) => api.get(`/proxy/devices/${id}/history`, { params });
 export const sendDeviceCommand = (id, commandData) => api.post(`/proxy/devices/${id}/commands`, commandData);
 export const getAvailableCommands = (id) => api.get(`/proxy/devices/${id}/available-commands`);
+export const getDeviceDataFields = (deviceId) => api.get(`/proxy/devices/${deviceId}/data-fields`);
 export const getWebcams = () => api.get('/proxy/devices/webcams');
 export const getModules = () => api.get('/proxy/devices/modules');
 export const getModuleDefinitions = () => api.get('/proxy/devices/modules/definitions');
@@ -102,11 +77,18 @@ export const getDevicePhotos = (deviceId, params) => api.get(`/proxy/devices/${d
 export const getPhotoById = (photoId) => api.get(`/proxy/photos/${photoId}`);
 export const updatePhotoDescription = (photoId, description) => api.patch(`/proxy/photos/${photoId}/description`, { description });
 export const deletePhoto = (photoId) => api.delete(`/proxy/photos/${photoId}`);
+
 // URL для просмотра файлов фото теперь должны указывать на BFF
-// Генерируем полный URL к BFF для изображений
-export const getPhotoViewUrl = (photoId) => `${VITE_API_BASE_URL}/proxy/photos/${photoId}/view`;
-export const getPhotoMediumUrl = (photoId) => `${VITE_API_BASE_URL}/proxy/photos/${photoId}/medium`;
-export const getPhotoThumbnailUrl = (photoId) => `${VITE_API_BASE_URL}/proxy/photos/${photoId}/thumbnail`;
+// Убедимся, что VITE_API_BASE_URL корректно обрабатывается, если он пустой (для относительных путей)
+const getBaseUrlForImages = () => {
+    // Если VITE_API_BASE_URL это полный URL (например, http://localhost:3001), используем его.
+    // Если он пустой (относительный путь к BFF, например, /bff-api), то браузер сам дополнит домен.
+    return VITE_API_BASE_URL; 
+};
+
+export const getPhotoViewUrl = (photoId) => `${getBaseUrlForImages()}/proxy/photos/${photoId}/view`;
+export const getPhotoMediumUrl = (photoId) => `${getBaseUrlForImages()}/proxy/photos/${photoId}/medium`;
+export const getPhotoThumbnailUrl = (photoId) => `${getBaseUrlForImages()}/proxy/photos/${photoId}/thumbnail`;
 
 
 // --- Хранилище ---
@@ -159,5 +141,4 @@ export const deleteReadNotifications = () => api.delete('/proxy/notifications/re
 export const getRetentionSettings = () => api.get('/proxy/settings/retention');
 export const updateRetentionSettings = (settings) => api.put('/proxy/settings/retention', settings);
 
-// Экспортируем инстанс для возможных прямых вызовов, но рекомендуется использовать функции
 export default api;
