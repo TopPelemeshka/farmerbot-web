@@ -4,15 +4,16 @@ import { NavLink } from 'react-router-dom';
 import {
   IconHome, IconLeaf, IconSettings, IconUsers, IconLockAccess,
   IconDeviceDesktopCog, IconAssembly, IconNetwork, IconPlugConnected,
-  IconCamera, IconClockHour4, IconScript,
+  IconCamera, IconScript,
   IconPhoto, 
-  IconDatabase,
+  IconDatabase, // Для Хранилища (теперь в админке)
   IconChartLine,
-  IconAdjustments,
-  IconFileText,
+  IconAdjustments, 
+  IconFileText, 
   IconBellRinging,
-  IconBook, // <-- НОВЫЙ ИМПОРТ для Документации
-} from '@tabler/icons-react';
+  IconBook,
+} from '@tabler/icons-react'; // Убрали IconClockHour4, так как расписания удалены
+import ThemeToggle from './ThemeToggle'; // <-- НОВЫЙ ИМПОРТ
 import useAuthStore from '../store/authStore';
 
 const Sidebar = () => {
@@ -24,7 +25,7 @@ const Sidebar = () => {
     { to: '/scenarios', label: 'Сценарии', icon: IconScript },
     { to: '/photos', label: 'Фотографии', icon: IconPhoto },
     { to: '/statistics', label: 'Статистика', icon: IconChartLine },
-    { to: '/docs', label: 'Документация', icon: IconBook }, // <-- НОВАЯ ССЫЛКА
+    { to: '/docs', label: 'Документация', icon: IconBook },
   ];
   
   const systemLinks = [
@@ -32,30 +33,48 @@ const Sidebar = () => {
     { to: '/system/interfaces', label: 'Интерфейсы', icon: IconNetwork },
     { to: '/system/ports', label: 'Порты', icon: IconPlugConnected },
     { to: '/system/webcams', label: 'Веб-камеры', icon: IconCamera },
-    { to: '/system/schedules', label: 'Все Расписания', icon: IconClockHour4 },
   ];
 
-  const managementAndAdminLinks = [];
-  if (user?.role === 'management' || user?.role === 'admin') {
-    managementAndAdminLinks.push({ to: '/storage', label: 'Хранилище Фото', icon: IconDatabase });
+  // Ссылки, доступные ТОЛЬКО роли 'admin' или 'management' (но внутри секции администрирования)
+  const adminAndManagementLinks = [];
+  if (user?.role === 'admin' || user?.role === 'management') {
+    adminAndManagementLinks.push(
+      { to: '/admin/storage', label: 'Хранилище Фото', icon: IconDatabase, isAdminSection: true }
+    );
   }
-
-  const adminOnlyLinks = [];
-  if (user?.role === 'admin') {
-    adminOnlyLinks.push(
-      { to: '/admin/keys', label: 'API Ключи', icon: IconLockAccess, isAdmin: true },
-      { to: '/admin/users', label: 'Пользователи', icon: IconUsers, isAdmin: true },
-      { to: '/admin/logs', label: 'Журналы', icon: IconFileText, isAdmin: true },
-      { to: '/admin/notifications', label: 'Уведомления', icon: IconBellRinging, isAdmin: true },
-      { to: '/admin/settings', label: 'Настройки', icon: IconSettings, isAdmin: true }
+  // Для страницы настроек, если management имеет read-only доступ
+  if (user?.role === 'admin' || user?.role === 'management') {
+    adminAndManagementLinks.push(
+      { to: '/admin/settings', label: 'Настройки', icon: IconSettings, isAdminSection: true }
     );
   }
 
+
+  // Ссылки, доступные ТОЛЬКО роли 'admin'
+  const adminOnlyLinks = [];
+  if (user?.role === 'admin') {
+    adminOnlyLinks.push(
+      { to: '/admin/keys', label: 'API Ключи', icon: IconLockAccess, isAdminSection: true },
+      { to: '/admin/users', label: 'Пользователи', icon: IconUsers, isAdminSection: true },
+      { to: '/admin/logs', label: 'Журналы', icon: IconFileText, isAdminSection: true },
+      { to: '/admin/notifications', label: 'Уведомления', icon: IconBellRinging, isAdminSection: true }
+      // '/admin/settings' теперь в adminAndManagementLinks
+    );
+  }
+
+  // Объединяем ссылки для админки, убирая дубликаты по 'to'
+  const uniqueAdminLinks = [...adminAndManagementLinks, ...adminOnlyLinks];
+  const finalAdminLinks = Array.from(new Map(uniqueAdminLinks.map(item => [item.to, item])).values())
+                            .sort((a,b) => { // Опциональная сортировка для предсказуемого порядка
+                                const order = ['/admin/storage', '/admin/settings', '/admin/keys', '/admin/users', '/admin/logs', '/admin/notifications'];
+                                return order.indexOf(a.to) - order.indexOf(b.to);
+                            });
+
+
   let linksToShow = [
     ...commonLinks,
-    ...managementAndAdminLinks,
     ...systemLinks.map(link => ({ ...link, isSystemLink: true })),
-    ...adminOnlyLinks,
+    ...finalAdminLinks, // Добавляем все админские ссылки
   ];
 
   return (
@@ -68,8 +87,9 @@ const Sidebar = () => {
         {linksToShow.map((link, index, arr) => {
           const prevLink = arr[index - 1];
           const showSystemHeader = link.isSystemLink && (!prevLink || !prevLink.isSystemLink);
-          const showAdminHeader = link.isAdmin && (!prevLink || !prevLink.isAdmin);
-
+          // Отображаем заголовок "Администрирование" перед первой ссылкой с флагом isAdminSection
+          const showAdminHeader = link.isAdminSection && (!prevLink || !prevLink.isAdminSection);
+  
           return (
             <React.Fragment key={link.to}>
               {showSystemHeader && (
@@ -102,8 +122,15 @@ const Sidebar = () => {
           );
         })}
       </nav>
-      <div className="p-4 border-t border-green-700 dark:border-green-900 text-xs text-center text-green-200">
-        Версия 0.3.6 {/* Обновим версию */}
+
+      {/* Обновленная секция для переключателя темы и версии */}
+      <div className="p-3 border-t border-green-700 dark:border-green-900">
+        <div className="flex justify-between items-center">
+          <span className="text-xs text-green-200">
+            Версия 0.3.9
+          </span>
+          <ThemeToggle />
+        </div>
       </div>
     </aside>
   );

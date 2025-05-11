@@ -1,5 +1,7 @@
+// tailwind.config.js
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class', // Убедитесь, что это 'class'
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -17,6 +19,9 @@ export default {
           DEFAULT: '#34d399', // emerald-400
           dark: '#065f46', // emerald-800
         }
+        // Добавьте специфичные для темной темы цвета, если нужно,
+        // например, для фона body, текста и т.д., если стандартные
+        // dark:bg-gray-900 и dark:text-gray-100 вас не устраивают полностью.
       }
     },
   },

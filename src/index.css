@@ -3,33 +3,59 @@
 @tailwind utilities;
 
 body {
-  @apply bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100;
-  /* Дополнительные глобальные стили, если нужны */
+  /* Светлая тема: очень светлый изумрудный фон, основной текст темно-серый */
+  @apply bg-emerald-50 text-gray-900; 
+  /* Темная тема: стандартные темно-серые тона */
+  @apply dark:bg-gray-900 dark:text-gray-100;
 }
 
 @layer components {
-  .form-input, .form-textarea, .form-select, .form-multiselect {
-    @apply block w-full appearance-none rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 placeholder-gray-400 dark:placeholder-gray-500 shadow-sm focus:border-primary-light focus:outline-none focus:ring-primary-light sm:text-sm dark:bg-gray-800 dark:text-white;
+  /* Стили для полей ввода, текстовых областей и селектов */
+  .form-input, 
+  .form-textarea, 
+  .form-select, 
+  .form-multiselect {
+    @apply block w-full appearance-none rounded-md border px-3 py-2 shadow-sm focus:outline-none sm:text-sm; /* Общие структурные стили */
+    
+    /* Светлая тема */
+    @apply border-gray-300 bg-white placeholder-gray-500 text-gray-900 
+           focus:border-primary focus:ring-1 focus:ring-primary; /* Зеленый акцент при фокусе */
+    
+    /* Темная тема */
+    @apply dark:border-gray-600 dark:bg-gray-700 dark:placeholder-gray-400 dark:text-white 
+           dark:focus:border-primary dark:focus:ring-1 dark:focus:ring-primary; /* Чуть светлее фон инпута в темной теме для контраста */
   }
   
+  /* Стили для чекбоксов */
   .form-checkbox {
-    @apply h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary focus:ring-primary-light dark:bg-gray-800;
+    @apply h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary-light;
+    @apply dark:border-gray-500 dark:bg-gray-700 dark:focus:ring-offset-gray-800; /* Уточненные стили для темной темы */
   }
 
+  /* Стили для элементов, выглядящих как инпуты (например, кнопки-селекторы) */
   .form-input-like {
-    @apply block w-full appearance-none rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 placeholder-gray-400 dark:placeholder-gray-500 shadow-sm focus:border-primary-light focus:outline-none focus:ring-primary-light sm:text-sm dark:bg-gray-800 dark:text-white;
-    @apply hover:border-primary-dark dark:hover:border-primary-light cursor-pointer;
+    @apply block w-full appearance-none rounded-md border px-3 py-2 shadow-sm focus:outline-none sm:text-sm cursor-pointer;
+    /* Светлая тема */
+    @apply border-gray-300 bg-white placeholder-gray-500 text-gray-900 hover:border-emerald-400 
+           focus:border-primary focus:ring-1 focus:ring-primary;
+    /* Темная тема */
+    @apply dark:border-gray-600 dark:bg-gray-700 dark:placeholder-gray-400 dark:text-white dark:hover:border-emerald-500 
+           dark:focus:border-primary dark:focus:ring-1 dark:focus:ring-primary;
   }
 
-  /* Стили для улучшения визуализации вложенности в ScenarioForm */
+  /* Стили для узлов условий в сценариях */
   .condition-node {
-    @apply p-3 border rounded-md my-2 shadow;
+    @apply p-3 border rounded-md my-2 shadow-sm; /* Мягкая тень */
   }
   .condition-node-single {
-     @apply bg-white dark:bg-gray-800/70 border-gray-200 dark:border-gray-700;
+     /* Одиночные условия остаются на белом фоне для четкости */
+     @apply bg-white border-gray-300; 
+     @apply dark:bg-gray-800 dark:border-gray-600;
   }
   .condition-node-group {
-    @apply bg-gray-100 dark:bg-gray-800 shadow-inner border-gray-300 dark:border-gray-600;
+    /* Группы условий имеют фон чуть темнее основного фона страницы, с изумрудным оттенком */
+    @apply bg-emerald-100 shadow-inner border-emerald-200; 
+    @apply dark:bg-gray-800/60 dark:border-gray-700; /* Для темной темы делаем группу чуть прозрачнее */
   }
   .condition-node-group .condition-node { /* Дополнительный отступ для вложенных */
     @apply ml-3 md:ml-5; 

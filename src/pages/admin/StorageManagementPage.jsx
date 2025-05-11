@@ -4,12 +4,12 @@ import { toast } from 'react-hot-toast';
 import * as api from '../../services/api';
 import Spinner from '../../components/Spinner';
 import useAuthStore from '../../store/authStore';
-import { IconDatabase, IconSettings, IconTool, IconRefresh, IconAlertCircle, IconPlayerPlay, IconDeviceFloppy, IconProgressCheck, IconProgressX } from '@tabler/icons-react';
+import { IconDatabase, IconSettings, IconTool, IconRefresh, IconAlertCircle, IconPlayerPlay, IconDeviceFloppy } from '@tabler/icons-react';
 
 const StorageManagementPage = () => {
   const [stats, setStats] = useState(null);
   const [settings, setSettings] = useState(null);
-  const [initialSettings, setInitialSettings] = useState(null); // Для отслеживания изменений
+  const [initialSettings, setInitialSettings] = useState(null);
   const [isStatsLoading, setIsStatsLoading] = useState(true);
   const [isSettingsLoading, setIsSettingsLoading] = useState(true);
   const [isUpdatingSettings, setIsUpdatingSettings] = useState(false);
@@ -20,7 +20,7 @@ const StorageManagementPage = () => {
   const [cleanupOptions, setCleanupOptions] = useState({ targetSpaceMB: '', batchSize: '' });
 
   const user = useAuthStore((state) => state.user);
-  const isAdmin = user?.role === 'admin'; // Только админ может редактировать настройки
+  const isAdmin = user?.role === 'admin';
 
   const fetchStats = useCallback(async () => {
     setIsStatsLoading(true);
@@ -39,8 +39,9 @@ const StorageManagementPage = () => {
     setIsSettingsLoading(true);
     try {
       const response = await api.getStorageSettings();
-      setSettings(response.data.settings);
-      setInitialSettings(response.data.settings); // Сохраняем исходные для сравнения
+      const fetchedSettings = response.data.settings;
+      setSettings(fetchedSettings);
+      setInitialSettings(JSON.parse(JSON.stringify(fetchedSettings))); // Глубокое копирование для сравнения
     } catch (error) {
       toast.error("Ошибка загрузки настроек хранилища.");
       console.error("Settings error:", error);
@@ -55,6 +56,10 @@ const StorageManagementPage = () => {
   }, [fetchStats, fetchSettings]);
 
   const handleSettingsChange = (e) => {
+    if (!isAdmin) {
+        toast.error("У вас недостаточно прав для изменения этих настроек.");
+        return;
+    }
     const { name, value, type, checked } = e.target;
     setSettings(prev => ({
       ...prev,
@@ -64,45 +69,26 @@ const StorageManagementPage = () => {
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
-    if (!isAdmin || !settings) return;
-
-    // Собираем только измененные и валидные поля
+    if (!isAdmin || !settings || !initialSettings) return; 
+    
     const changedSettings = {};
     for (const key in settings) {
-        if (settings[key] !== initialSettings[key] && settings.hasOwnProperty(key) && key !== 'PHOTOS_DIR') {
-            // Проверяем, что числовые поля не пустые строки, если они не nullable по схеме API (но API их примет как null)
-            if (typeof initialSettings[key] === 'number' && settings[key] === '') {
-                 // API ожидает числа или null. Если поле стало пустой строкой, но было числом,
-                 // это может быть проблемой, если API не обработает это как null.
-                 // Для простоты, если поле стало пустой строкой, а раньше было числом,
-                 // будем считать, что пользователь хочет установить null (если API это позволяет).
-                 // В нашем случае, API ожидает числа, поэтому пустую строку не отправляем, если оно не nullable
-                 // Однако, наш API (из swagger) позволяет null для многих числовых полей, 
-                 // но сама схема StorageSettingsUpdate ожидает integer/number.
-                 // Предположим, что API обработает null правильно, если мы его пришлем,
-                 // а express-validator может ругнуться на пустую строку.
-                 // Для безопасности, если поле стало пустой строкой, но было числом, не отправляем его,
-                 // если только оно не nullable и не 0. Или преобразуем в null.
-                 // Для простоты, если поле стало пустой строкой, но было числом, пропустим его,
-                 // если это не AUTO_CLEANUP_ENABLED.
-                 // Или, если API ожидает число, то пустая строка - это ошибка валидации на клиенте.
-                 // Но у нас тип 'number' для input, он сам не даст ввести не число.
-                 // Проблема с Number('') -> 0.
-                 // Будем отправлять как есть, а API разберется.
-                 // В settings у нас уже либо число, либо null из-за Number(value)
-                changedSettings[key] = settings[key];
-            } else if (typeof initialSettings[key] !== 'number' && settings[key] !== initialSettings[key]) {
-                 changedSettings[key] = settings[key];
-            } else if (typeof initialSettings[key] === 'number' && Number(settings[key]) !== Number(initialSettings[key])) {
-                 changedSettings[key] = settings[key]; // Если число изменилось
+        if (settings.hasOwnProperty(key) && key !== 'PHOTOS_DIR') {
+            // Сравниваем значения, учитывая, что из формы могут прийти строки для чисел
+            const formValue = (typeof settings[key] === 'number' && settings[key] === null) ? null : settings[key];
+            const initialValue = (typeof initialSettings[key] === 'number' && initialSettings[key] === null) ? null : initialSettings[key];
+
+            if (String(formValue) !== String(initialValue)) { // Сравниваем как строки, если не булевы
+                 if (typeof settings[key] === 'boolean') {
+                     if (settings[key] !== initialSettings[key]) {
+                        changedSettings[key] = settings[key];
+                     }
+                 } else {
+                    changedSettings[key] = (settings[key] === '' && typeof initialSettings[key] === 'number') ? null : settings[key];
+                 }
             }
         }
     }
-    // Отдельно для boolean, так как '' не применимо
-    if (settings.AUTO_CLEANUP_ENABLED !== initialSettings.AUTO_CLEANUP_ENABLED) {
-        changedSettings.AUTO_CLEANUP_ENABLED = settings.AUTO_CLEANUP_ENABLED;
-    }
-
 
     if (Object.keys(changedSettings).length === 0) {
         toast.info("Нет изменений для сохранения.");
@@ -112,8 +98,9 @@ const StorageManagementPage = () => {
     setIsUpdatingSettings(true);
     try {
       const response = await api.updateStorageSettings(changedSettings);
-      setSettings(response.data.settings);
-      setInitialSettings(response.data.settings);
+      const updatedSettings = response.data.settings;
+      setSettings(updatedSettings);
+      setInitialSettings(JSON.parse(JSON.stringify(updatedSettings)));
       toast.success("Настройки хранилища обновлены.");
     } catch (error) {
       toast.error(error.response?.data?.message || "Ошибка обновления настроек.");
@@ -129,7 +116,7 @@ const StorageManagementPage = () => {
     try {
       const response = await api.checkStorageSpace();
       setSpaceCheckResult(response.data);
-      toast.success("Проверка состояния диска завершена.");
+      // toast.success("Проверка состояния диска завершена."); // Можно убрать, т.к. результат виден
     } catch (error) {
       toast.error("Ошибка при проверке состояния диска.");
       setSpaceCheckResult({ status: 'error', message: error.response?.data?.message || error.message, error: true });
@@ -139,22 +126,27 @@ const StorageManagementPage = () => {
   };
 
   const handleCleanupOptionsChange = (e) => {
+    if(!isAdmin) return;
     const { name, value } = e.target;
     setCleanupOptions(prev => ({ ...prev, [name]: value === '' ? '' : Number(value) }));
   };
 
   const handleTriggerCleanup = async () => {
+    if (!isAdmin) {
+        toast.error("У вас недостаточно прав для запуска очистки.");
+        return;
+    }
     setIsCleaning(true);
     setCleanupResult(null);
     const options = {};
-    if (cleanupOptions.targetSpaceMB !== '' && !isNaN(cleanupOptions.targetSpaceMB)) options.targetSpaceMB = cleanupOptions.targetSpaceMB;
-    if (cleanupOptions.batchSize !== '' && !isNaN(cleanupOptions.batchSize)) options.batchSize = cleanupOptions.batchSize;
+    if (cleanupOptions.targetSpaceMB !== '' && !isNaN(cleanupOptions.targetSpaceMB)) options.targetSpaceMB = Number(cleanupOptions.targetSpaceMB);
+    if (cleanupOptions.batchSize !== '' && !isNaN(cleanupOptions.batchSize)) options.batchSize = Number(cleanupOptions.batchSize);
 
     try {
       const response = await api.triggerStorageCleanup(Object.keys(options).length > 0 ? options : undefined);
       setCleanupResult(response.data);
       toast.success(response.data.message || "Запрос на очистку обработан.");
-      fetchStats(); // Обновить статистику после очистки
+      fetchStats(); 
     } catch (error) {
       toast.error(error.response?.data?.message || "Ошибка при запуске очистки.");
       setCleanupResult({ message: error.response?.data?.message || "Ошибка", photosDeleted: 0 });
@@ -192,26 +184,28 @@ const StorageManagementPage = () => {
         </div>
     );
   };
-
+  
   return (
     <div className="p-4 md:p-6 space-y-6">
       <h1 className="text-2xl md:text-3xl font-semibold text-gray-800 dark:text-white mb-6 flex items-center">
         <IconDatabase size={30} className="mr-3 text-primary" /> Управление Хранилищем Фотографий
       </h1>
 
-      {/* Статистика */}
       <div className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-4 md:p-6">
         <h2 className="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-3 pb-2 border-b dark:border-gray-700 flex items-center">
-          <IconProgressCheck size={22} className="mr-2 text-primary" /> Статистика Хранилища
+          Статистика Хранилища
           <button onClick={fetchStats} disabled={isStatsLoading} className="ml-auto p-1 text-blue-500 hover:text-blue-700" title="Обновить статистику">
             {isStatsLoading ? <Spinner size="h-5 w-5" /> : <IconRefresh size={20} />}
           </button>
         </h2>
         {isStatsLoading && !stats ? <Spinner /> : !stats ? <p>Не удалось загрузить статистику.</p> : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
-            <p><strong>Всего фото:</strong> {stats.totalCount}</p>
-            <p><strong>Общий размер (БД):</strong> {stats.totalSizeMB} MB</p>
-            <p><strong>Средний размер (БД):</strong> {stats.avgSizeMB} MB</p>
+            <p><strong>Всего фото (в БД):</strong> {stats.totalCount}</p>
+            <p><strong>Общий размер (по БД):</strong> {stats.totalSizeMB} MB</p>
+            <p className="col-span-full sm:col-span-1 text-xs text-gray-500 dark:text-gray-400">
+                "Общий/Средний размер (по БД)" - на основе размеров файлов, записанных в БД. Может отличаться от фактического на диске.
+            </p>
+            <p><strong>Средний размер (по БД):</strong> {stats.avgSizeMB} MB</p>
             <p><strong>Самое старое фото:</strong> {stats.oldestPhoto ? new Date(stats.oldestPhoto).toLocaleString('ru-RU') : '-'}</p>
             <p><strong>Самое новое фото:</strong> {stats.newestPhoto ? new Date(stats.newestPhoto).toLocaleString('ru-RU') : '-'}</p>
             {stats.diskSpace ? (
@@ -226,7 +220,6 @@ const StorageManagementPage = () => {
         )}
       </div>
 
-      {/* Настройки */}
       <div className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-4 md:p-6">
         <h2 className="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-3 pb-2 border-b dark:border-gray-700 flex items-center">
           <IconSettings size={22} className="mr-2 text-primary" /> Настройки Хранилища
@@ -240,34 +233,33 @@ const StorageManagementPage = () => {
               </div>
               <div>
                 <label htmlFor="MIN_FREE_SPACE_MB" className="block font-medium">Мин. свободное место (MB):</label>
-                <input type="number" id="MIN_FREE_SPACE_MB" name="MIN_FREE_SPACE_MB" value={settings.MIN_FREE_SPACE_MB || ''} onChange={handleSettingsChange} disabled={!isAdmin} className="mt-1 form-input"/>
+                <input type="number" id="MIN_FREE_SPACE_MB" name="MIN_FREE_SPACE_MB" value={settings.MIN_FREE_SPACE_MB ?? ''} onChange={handleSettingsChange} disabled={!isAdmin} className="mt-1 form-input"/>
               </div>
               <div>
                 <label htmlFor="WARNING_THRESHOLD_MB" className="block font-medium">Порог предупреждения (MB):</label>
-                <input type="number" id="WARNING_THRESHOLD_MB" name="WARNING_THRESHOLD_MB" value={settings.WARNING_THRESHOLD_MB || ''} onChange={handleSettingsChange} disabled={!isAdmin} className="mt-1 form-input"/>
+                <input type="number" id="WARNING_THRESHOLD_MB" name="WARNING_THRESHOLD_MB" value={settings.WARNING_THRESHOLD_MB ?? ''} onChange={handleSettingsChange} disabled={!isAdmin} className="mt-1 form-input"/>
               </div>
               <div>
                 <label htmlFor="CLEANUP_THRESHOLD_PERCENT" className="block font-medium">Порог очистки (% занято):</label>
-                <input type="number" id="CLEANUP_THRESHOLD_PERCENT" name="CLEANUP_THRESHOLD_PERCENT" value={settings.CLEANUP_THRESHOLD_PERCENT || ''} onChange={handleSettingsChange} disabled={!isAdmin} min="0" max="100" className="mt-1 form-input"/>
+                <input type="number" id="CLEANUP_THRESHOLD_PERCENT" name="CLEANUP_THRESHOLD_PERCENT" value={settings.CLEANUP_THRESHOLD_PERCENT ?? ''} onChange={handleSettingsChange} disabled={!isAdmin} min="0" max="100" className="mt-1 form-input"/>
               </div>
               <div>
                 <label htmlFor="MAX_PHOTO_AGE_DAYS" className="block font-medium">Макс. возраст фото (дни):</label>
-                <input type="number" id="MAX_PHOTO_AGE_DAYS" name="MAX_PHOTO_AGE_DAYS" value={settings.MAX_PHOTO_AGE_DAYS || ''} onChange={handleSettingsChange} disabled={!isAdmin} className="mt-1 form-input"/>
+                <input type="number" id="MAX_PHOTO_AGE_DAYS" name="MAX_PHOTO_AGE_DAYS" value={settings.MAX_PHOTO_AGE_DAYS ?? ''} onChange={handleSettingsChange} disabled={!isAdmin} min="-1" className="mt-1 form-input"/>
               </div>
               <div>
                 <label htmlFor="CLEANUP_BATCH_SIZE" className="block font-medium">Размер пакета очистки:</label>
-                <input type="number" id="CLEANUP_BATCH_SIZE" name="CLEANUP_BATCH_SIZE" value={settings.CLEANUP_BATCH_SIZE || ''} onChange={handleSettingsChange} disabled={!isAdmin} className="mt-1 form-input"/>
+                <input type="number" id="CLEANUP_BATCH_SIZE" name="CLEANUP_BATCH_SIZE" value={settings.CLEANUP_BATCH_SIZE ?? ''} onChange={handleSettingsChange} disabled={!isAdmin} className="mt-1 form-input"/>
               </div>
               <div>
                 <label htmlFor="CLEANUP_STRATEGY" className="block font-medium">Стратегия очистки:</label>
                 <select id="CLEANUP_STRATEGY" name="CLEANUP_STRATEGY" value={settings.CLEANUP_STRATEGY} onChange={handleSettingsChange} disabled={!isAdmin} className="mt-1 form-select">
                   <option value="oldest_first">Сначала старые</option>
                   <option value="largest_first">Сначала большие</option>
-                  {/* <option value="least_accessed">Редко используемые</option> */}
                 </select>
               </div>
               <div className="flex items-center pt-4 md:pt-6">
-                <input type="checkbox" id="AUTO_CLEANUP_ENABLED" name="AUTO_CLEANUP_ENABLED" checked={settings.AUTO_CLEANUP_ENABLED} onChange={handleSettingsChange} disabled={!isAdmin} className="form-checkbox"/>
+                <input type="checkbox" id="AUTO_CLEANUP_ENABLED" name="AUTO_CLEANUP_ENABLED" checked={!!settings.AUTO_CLEANUP_ENABLED} onChange={handleSettingsChange} disabled={!isAdmin} className="form-checkbox"/>
                 <label htmlFor="AUTO_CLEANUP_ENABLED" className="ml-2 font-medium">Автоматическая очистка включена</label>
               </div>
             </div>
@@ -283,13 +275,11 @@ const StorageManagementPage = () => {
         )}
       </div>
 
-      {/* Управление */}
       <div className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-4 md:p-6">
         <h2 className="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-3 pb-2 border-b dark:border-gray-700 flex items-center">
           <IconTool size={22} className="mr-2 text-primary" /> Операции с Хранилищем
         </h2>
         <div className="space-y-4">
-          {/* Проверка состояния */}
           <div>
             <button onClick={handleCheckSpace} disabled={isCheckingSpace} className="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-3 rounded-md flex items-center text-sm transition-colors">
               {isCheckingSpace ? <Spinner size="h-4 w-4 mr-1.5" /> : <IconAlertCircle size={16} className="mr-1.5" />}
@@ -297,19 +287,18 @@ const StorageManagementPage = () => {
             </button>
             {renderSpaceCheckResult()}
           </div>
-          {/* Ручная очистка */}
           <div className="pt-3 border-t dark:border-gray-700">
              <h3 className="text-md font-semibold mb-1.5">Ручная очистка:</h3>
              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                  <div>
                     <label htmlFor="targetSpaceMB" className="block text-xs font-medium text-gray-500 dark:text-gray-400">Целевое свободное место (MB, опц.):</label>
-                    <input type="number" id="targetSpaceMB" name="targetSpaceMB" value={cleanupOptions.targetSpaceMB} onChange={handleCleanupOptionsChange} placeholder="Напр. 2000" className="mt-0.5 form-input text-sm"/>
+                    <input type="number" id="targetSpaceMB" name="targetSpaceMB" value={cleanupOptions.targetSpaceMB} onChange={handleCleanupOptionsChange} placeholder="Напр. 2000" className="mt-0.5 form-input text-sm" disabled={!isAdmin}/>
                  </div>
                  <div>
                     <label htmlFor="batchSize" className="block text-xs font-medium text-gray-500 dark:text-gray-400">Размер пакета (опц.):</label>
-                    <input type="number" id="batchSize" name="batchSize" value={cleanupOptions.batchSize} onChange={handleCleanupOptionsChange} placeholder="Напр. 100" className="mt-0.5 form-input text-sm"/>
+                    <input type="number" id="batchSize" name="batchSize" value={cleanupOptions.batchSize} onChange={handleCleanupOptionsChange} placeholder="Напр. 100" className="mt-0.5 form-input text-sm" disabled={!isAdmin}/>
                  </div>
-                 <button onClick={handleTriggerCleanup} disabled={isCleaning} className="bg-orange-500 hover:bg-orange-600 text-white font-medium py-2 px-3 rounded-md flex items-center justify-center text-sm transition-colors h-fit">
+                 <button onClick={handleTriggerCleanup} disabled={isCleaning || !isAdmin} className="bg-orange-500 hover:bg-orange-600 text-white font-medium py-2 px-3 rounded-md flex items-center justify-center text-sm transition-colors h-fit disabled:opacity-60">
                     {isCleaning ? <Spinner size="h-4 w-4 mr-1.5" /> : <IconPlayerPlay size={16} className="mr-1.5" />}
                     Запустить очистку
                 </button>

@@ -3,7 +3,18 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import * as api from '../../services/api';
 import Spinner from '../../components/Spinner';
-import { IconLockAccess, IconPlus, IconEdit, IconTrash, IconToggleLeft, IconToggleRight, IconKey, IconClipboardText, IconRefresh } from '@tabler/icons-react';
+import { 
+    IconLockAccess, 
+    IconPlus, 
+    IconEdit, 
+    IconTrash, 
+    IconToggleLeft, 
+    IconToggleRight, 
+    IconKey, 
+    IconClipboardText, 
+    IconRefresh,
+    IconDeviceFloppy // <-- ДОБАВЛЕН ИМПОРТ
+} from '@tabler/icons-react';
 
 const ROLE_OPTIONS = [
     { value: 'read_only', label: 'Только чтение (read_only)' },
@@ -41,7 +52,7 @@ const ApiKeyFormModal = ({ isOpen, onClose, onSave, apiKeyToEdit }) => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!formData.key && !isEditMode) { // Ключ обязателен только при создании
+        if (!formData.key && !isEditMode) {
             toast.error("Значение ключа обязательно для создания.");
             return;
         }
@@ -57,10 +68,10 @@ const ApiKeyFormModal = ({ isOpen, onClose, onSave, apiKeyToEdit }) => {
     };
     
     const generateRandomKey = () => {
-        const array = new Uint32Array(8); // 8 * 4 байта = 32 байта = 256 бит
+        const array = new Uint32Array(8);
         window.crypto.getRandomValues(array);
         const key = Array.from(array, dec => ('0' + dec.toString(16)).slice(-2)).join('');
-        setFormData(prev => ({...prev, key: `fbk_${key}`.substring(0, 40)})); // Пример префикса и длины
+        setFormData(prev => ({...prev, key: `fbk_${key}`.substring(0, 40)}));
         toast.success("Сгенерирован случайный ключ. Скопируйте его!");
     };
 
@@ -103,7 +114,7 @@ const ApiKeyFormModal = ({ isOpen, onClose, onSave, apiKeyToEdit }) => {
                             {ROLE_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                         </select>
                     </div>
-                    {isEditMode && ( // Статус активности редактируется только через отдельные кнопки в таблице
+                    {isEditMode && (
                          <div>
                             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Статус</label>
                             <p className={`mt-1 text-sm p-2 rounded-md ${formData.is_enabled ? 'bg-green-100 dark:bg-green-700 text-green-700 dark:text-green-200' : 'bg-red-100 dark:bg-red-700 text-red-700 dark:text-red-200'}`}>
@@ -120,7 +131,7 @@ const ApiKeyFormModal = ({ isOpen, onClose, onSave, apiKeyToEdit }) => {
                     <div className="pt-4 flex justify-end space-x-3">
                         <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-600 hover:bg-gray-200 dark:hover:bg-gray-500 rounded-md border border-gray-300 dark:border-gray-500">Отмена</button>
                         <button type="submit" disabled={isSubmitting} className="px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary-dark rounded-md flex items-center disabled:opacity-50">
-                            {isSubmitting ? <Spinner size="h-4 w-4 mr-2"/> : <IconDeviceFloppy size={18} className="mr-2"/>}
+                            {isSubmitting ? <Spinner size="h-4 w-4 mr-2"/> : <IconDeviceFloppy size={18} className="mr-2"/>} {/* Здесь была ошибка */}
                             {isSubmitting ? 'Сохранение...' : 'Сохранить'}
                         </button>
                     </div>
@@ -135,7 +146,7 @@ const ApiKeyManagementPage = () => {
     const [apiKeys, setApiKeys] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [editingApiKey, setEditingApiKey] = useState(null); // null для создания, объект ключа для редактирования
+    const [editingApiKey, setEditingApiKey] = useState(null);
 
     const fetchApiKeys = useCallback(async (showLoadingIndicator = true) => {
         if (showLoadingIndicator) setIsLoading(true);
@@ -167,10 +178,10 @@ const ApiKeyManagementPage = () => {
     const handleSaveApiKey = async (formData, isEditMode) => {
         try {
             if (isEditMode && editingApiKey) {
-                // Только роль и описание можно менять через общую форму
                 const dataToUpdate = {};
                 if (formData.role !== editingApiKey.role) dataToUpdate.role = formData.role;
                 if (formData.description !== (editingApiKey.description || '')) dataToUpdate.description = formData.description;
+                // is_enabled меняется отдельными кнопками
                 
                 if (Object.keys(dataToUpdate).length > 0) {
                      await api.updateApiKey(editingApiKey.key, dataToUpdate);
@@ -187,12 +198,12 @@ const ApiKeyManagementPage = () => {
                 });
                 toast.success(`Ключ "${formData.key.substring(0,10)}..." создан.`);
             }
-            fetchApiKeys(false); // Обновить список без индикатора основной загрузки
+            fetchApiKeys(false);
         } catch (error) {
             const errorMsg = error.response?.data?.message || (isEditMode ? 'Ошибка обновления ключа.' : 'Ошибка создания ключа.');
             toast.error(errorMsg);
             console.error("Ошибка сохранения ключа:", error.response?.data || error);
-            throw error; // Чтобы модальное окно не закрылось при ошибке
+            throw error; 
         }
     };
 
@@ -263,7 +274,7 @@ const ApiKeyManagementPage = () => {
                     <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead className="bg-gray-50 dark:bg-gray-700">
                             <tr>
-                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Ключ (начало)</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Ключ (начало...конец)</th>
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Описание</th>
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Роль</th>
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Статус</th>
@@ -274,7 +285,7 @@ const ApiKeyManagementPage = () => {
                             {apiKeys.map(apiKey => (
                                 <tr key={apiKey.key}>
                                     <td className="px-4 py-2 whitespace-nowrap text-sm font-mono text-gray-700 dark:text-gray-200" title={apiKey.key}>
-                                        {apiKey.key.substring(0, 10)}...{apiKey.key.substring(apiKey.key.length - 5)}
+                                        {apiKey.key.length > 15 ? `${apiKey.key.substring(0, 10)}...${apiKey.key.substring(apiKey.key.length - 5)}` : apiKey.key}
                                         <button onClick={() => copyToClipboard(apiKey.key)} title="Скопировать ключ" className="ml-2 p-0.5 text-gray-400 hover:text-primary">
                                             <IconClipboardText size={14}/>
                                         </button>

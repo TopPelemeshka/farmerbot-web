@@ -141,4 +141,8 @@ export const deleteReadNotifications = () => api.delete('/proxy/notifications/re
 export const getRetentionSettings = () => api.get('/proxy/settings/retention');
 export const updateRetentionSettings = (settings) => api.put('/proxy/settings/retention', settings);
 
+// НОВЫЕ ФУНКЦИИ ДЛЯ НАСТРОЕК ДВИЖКА
+export const getEngineSettings = () => api.get('/proxy/settings/engine');
+export const updateEngineSettings = (settings) => api.put('/proxy/settings/engine', settings);
+
 export default api;

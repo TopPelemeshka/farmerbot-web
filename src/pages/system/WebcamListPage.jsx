@@ -34,15 +34,18 @@ const WebcamListPage = () => {
     const prefillData = {
       type: 'camera',
       name: webcam.name || `Веб-камера ${webcam.index}`,
-      module: 'usbWebcam', // Предполагаем, что это всегда usbWebcam для этого эндпоинта
-      interface_type: 'USB',
+      module: 'usbWebcam', // Предполагаем usbWebcam
+      interface_type: 'USB', // Для usbWebcam это USB
       interface_config: {
         deviceIndex: webcam.index,
-        resolution: webcam.default_config?.resolution || '1280x720',
-        format: webcam.default_config?.format || 'JPEG',
-        quality: webcam.default_config?.quality || 90,
-        delay: webcam.default_config?.delay || 2,
+        resolution: webcam.current_config?.resolution || webcam.default_config?.resolution || '1280x720',
+        format: webcam.current_config?.format || webcam.default_config?.format || 'JPEG',
+        quality: webcam.current_config?.quality || webcam.default_config?.quality || 90,
+        delay: webcam.current_config?.delay || webcam.default_config?.delay || 5, // Дефолтный delay 5
       },
+      // Передаем поддерживаемые разрешения и форматы для выбранной камеры
+      _supportedResolutions: webcam.supported_resolutions || [],
+      _supportedFormats: webcam.supported_formats || [{ format: "JPEG", mime: "image/jpeg", quality: true }], // Дефолтный формат
     };
     navigate('/devices/new', { state: { prefillDevice: prefillData } });
   };
@@ -115,14 +118,14 @@ const WebcamListPage = () => {
                             <strong>Конфиг по умолч.:</strong> {cam.default_config.resolution}, {cam.default_config.format} Q{cam.default_config.quality}, Delay: {cam.default_config.delay}s
                         </p>
                     )}
-                    {canManage && cam.is_connected && (
-                      <button 
-                        onClick={() => handleAddAsDevice(cam)}
-                        className="mt-3 bg-primary hover:bg-primary-dark text-white text-xs font-medium py-1.5 px-3 rounded-md flex items-center transition-colors"
-                      >
-                        <IconDeviceDesktopPlus size={16} className="mr-1.5" /> Добавить как устройство
-                      </button>
-                    )}
+                      {canManage && cam.is_connected && !cam.is_registered && ( // Добавил !cam.is_registered
+                        <button 
+                          onClick={() => handleAddAsDevice(cam)}
+                          className="mt-3 bg-primary hover:bg-primary-dark text-white text-xs font-medium py-1.5 px-3 rounded-md flex items-center transition-colors"
+                        >
+                          <IconDeviceDesktopPlus size={16} className="mr-1.5" /> Добавить как устройство
+                        </button>
+                      )}
                   </div>
                 )}
               </div>

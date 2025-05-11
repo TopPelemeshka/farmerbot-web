@@ -15,200 +15,13 @@ import {
   IconTerminal2,
   IconRefresh,
   IconSend,
-  IconCalendarPlus,
-  IconTrashFilled,
   IconX as IconCloseModal,
-  IconDeviceFloppy,
-  IconClockHour4,
   IconPhoto, // Для вкладки Фотографии
 } from '@tabler/icons-react';
 
 const POLLING_INTERVAL = 3000;
 const MAX_POLLING_ATTEMPTS = 7;
 const PHOTOS_PER_DEVICE_PAGE = 12; // Количество фото на странице вкладки устройства
-
-const ScheduleFormModal = ({ device, onClose, onScheduleCreated }) => {
-  const [scheduleType, setScheduleType] = useState('');
-  const [interval, setIntervalValue] = useState('');
-  const [volume, setVolume] = useState('');
-  const [timeRanges, setTimeRanges] = useState([{ range: '', power: '' }]);
-  const [customTimes, setCustomTimesList] = useState([{ time: '', volume: '' }]);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleAddRange = () => setTimeRanges([...timeRanges, { range: '', power: '' }]);
-  const handleRemoveRange = (index) => setTimeRanges(timeRanges.filter((_, i) => i !== index));
-  const handleRangeChange = (index, field, value) => {
-    const newRanges = [...timeRanges];
-    newRanges[index][field] = value;
-    setTimeRanges(newRanges);
-  };
-
-  const handleAddCustomTime = () => setCustomTimesList([...customTimes, { time: '', volume: '' }]);
-  const handleRemoveCustomTime = (index) => setCustomTimesList(customTimes.filter((_, i) => i !== index));
-  const handleCustomTimeChange = (index, field, value) => {
-    const newTimes = [...customTimes];
-    newTimes[index][field] = value;
-    setCustomTimesList(newTimes);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    let payload = { schedule_type: scheduleType };
-
-    try {
-      if (device.type === 'sensor' && scheduleType !== 'sensor_periodic') {
-        toast.error("Для устройств типа 'sensor' доступен только тип расписания 'sensor_periodic'.");
-        setIsSubmitting(false); return;
-      }
-      if (device.type !== 'sensor' && scheduleType === 'sensor_periodic') {
-         toast.error("Тип расписания 'sensor_periodic' доступен только для устройств типа 'sensor'.");
-         setIsSubmitting(false); return;
-      }
-
-
-      if (scheduleType === 'sensor_periodic') {
-        if (!interval || parseInt(interval, 10) <= 0) {
-          toast.error("Интервал для 'sensor_periodic' должен быть положительным числом секунд.");
-          setIsSubmitting(false); return;
-        }
-        payload.interval = parseInt(interval, 10);
-      } else if (scheduleType === 'periodic') {
-        if (!interval || parseInt(interval, 10) <= 0 || volume === '' || parseFloat(volume) < 0) {
-          toast.error("Для 'periodic' укажите корректный интервал (мин) и неотрицательный объем (мл).");
-          setIsSubmitting(false); return;
-        }
-        payload.interval = parseInt(interval, 10);
-        payload.volume = parseFloat(volume);
-      } else if (scheduleType === 'range') {
-        if (timeRanges.some(r => !r.range.match(/^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/) || r.power === '' || parseInt(r.power, 10) < 0 || parseInt(r.power, 10) > 100)) {
-           toast.error("Для 'range' проверьте формат диапазонов (HH:MM-HH:MM) и мощность (0-100).");
-           setIsSubmitting(false); return;
-        }
-        payload.time_ranges = timeRanges.map(r => ({ ...r, power: parseInt(r.power, 10) }));
-      } else if (scheduleType === 'custom_times') {
-         if (customTimes.some(t => !t.time.match(/^([01]\d|2[0-3]):([0-5]\d)$/) || t.volume === '' || parseFloat(t.volume) < 0)) {
-           toast.error("Для 'custom_times' проверьте формат времени (HH:MM) и неотрицательный объем (мл).");
-           setIsSubmitting(false); return;
-        }
-        payload.custom_times = customTimes.map(t => ({ ...t, volume: parseFloat(t.volume) }));
-      } else {
-        toast.error("Выберите тип расписания.");
-        setIsSubmitting(false); return;
-      }
-
-      await api.createDeviceSchedule(device.id, payload);
-      toast.success("Расписание успешно создано!");
-      onScheduleCreated();
-      onClose();
-    } catch (err) {
-      console.error("Ошибка создания расписания:", err.response?.data || err.message);
-      const errorMsg = err.response?.data?.errors?.map(e => e.msg || e.message).join(', ') || err.response?.data?.message || 'Не удалось создать расписание.';
-      toast.error(`Ошибка: ${errorMsg}`);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-  
-  const scheduleTypeOptions = [
-    { value: "sensor_periodic", label: "Периодический опрос датчика (sensor_periodic)", forSensorOnly: true },
-    { value: "range", label: "Работа по диапазонам времени (range)" },
-    { value: "custom_times", label: "Работа в конкретное время (custom_times)" },
-    { value: "periodic", label: "Периодическое выполнение (periodic)" },
-  ];
-
-  return (
-    <div className="fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto h-full w-full flex justify-center items-start pt-10 md:pt-20 p-4 z-50">
-      <div className="bg-white dark:bg-gray-800 p-5 md:p-6 rounded-lg shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-xl font-semibold text-gray-800 dark:text-white">Новое расписание для "{device.name}"</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
-            <IconCloseModal size={24} />
-          </button>
-        </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="schedule_type" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Тип расписания*</label>
-            <select id="schedule_type" value={scheduleType} onChange={(e) => setScheduleType(e.target.value)} required
-              className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-primary-light focus:border-primary-light sm:text-sm rounded-md">
-              <option value="">Выберите тип...</option>
-              {scheduleTypeOptions
-                .filter(opt => device.type === 'sensor' ? opt.forSensorOnly : !opt.forSensorOnly)
-                .map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-            </select>
-          </div>
-
-          {scheduleType === 'sensor_periodic' && (
-            <div>
-              <label htmlFor="interval_sensor" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Интервал (секунды)*</label>
-              <input type="number" id="interval_sensor" value={interval} onChange={(e) => setIntervalValue(e.target.value)} min="1" required
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-md shadow-sm focus:outline-none focus:ring-primary-light focus:border-primary-light sm:text-sm" />
-            </div>
-          )}
-
-          {scheduleType === 'periodic' && (
-            <>
-              <div>
-                <label htmlFor="interval_periodic" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Интервал (минуты)*</label>
-                <input type="number" id="interval_periodic" value={interval} onChange={(e) => setIntervalValue(e.target.value)} min="1" required
-                  className="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-md shadow-sm focus:outline-none focus:ring-primary-light focus:border-primary-light sm:text-sm" />
-              </div>
-              <div>
-                <label htmlFor="volume_periodic" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Объем (мл, если применимо)*</label>
-                <input type="number" id="volume_periodic" value={volume} onChange={(e) => setVolume(e.target.value)} min="0" step="any" required
-                  className="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-md shadow-sm focus:outline-none focus:ring-primary-light focus:border-primary-light sm:text-sm" />
-              </div>
-            </>
-          )}
-          
-          {scheduleType === 'range' && (
-            <div className="space-y-3 max-h-60 overflow-y-auto p-1">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Диапазоны времени*</label>
-              {timeRanges.map((r, index) => (
-                <div key={index} className="flex items-center space-x-2 p-2 border dark:border-gray-600 rounded-md">
-                  <input type="text" placeholder="HH:MM-HH:MM" value={r.range} onChange={(e) => handleRangeChange(index, 'range', e.target.value)} required pattern="^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$"
-                    className="flex-grow px-2 py-1 border border-gray-300 dark:border-gray-500 dark:bg-gray-700 rounded-md text-sm" />
-                  <input type="number" placeholder="Мощн. %" value={r.power} onChange={(e) => handleRangeChange(index, 'power', e.target.value)} min="0" max="100" required
-                    className="w-24 px-2 py-1 border border-gray-300 dark:border-gray-500 dark:bg-gray-700 rounded-md text-sm" />
-                  {timeRanges.length > 1 && <button type="button" onClick={() => handleRemoveRange(index)} className="text-red-500 hover:text-red-700 p-1"><IconTrashFilled size={18}/></button>}
-                </div>
-              ))}
-              <button type="button" onClick={handleAddRange} className="text-sm text-primary hover:underline mt-2">+ Добавить диапазон</button>
-            </div>
-          )}
-
-          {scheduleType === 'custom_times' && (
-            <div className="space-y-3 max-h-60 overflow-y-auto p-1">
-               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Конкретное время выполнения*</label>
-              {customTimes.map((ct, index) => (
-                <div key={index} className="flex items-center space-x-2 p-2 border dark:border-gray-600 rounded-md">
-                  <input type="text" placeholder="HH:MM" value={ct.time} onChange={(e) => handleCustomTimeChange(index, 'time', e.target.value)} required pattern="^([01]\d|2[0-3]):([0-5]\d)$"
-                    className="w-28 px-2 py-1 border border-gray-300 dark:border-gray-500 dark:bg-gray-700 rounded-md text-sm" />
-                  <input type="number" placeholder="Объем (мл)" value={ct.volume} onChange={(e) => handleCustomTimeChange(index, 'volume', e.target.value)} min="0" step="any" required
-                    className="flex-grow px-2 py-1 border border-gray-300 dark:border-gray-500 dark:bg-gray-700 rounded-md text-sm" />
-                  {customTimes.length > 1 && <button type="button" onClick={() => handleRemoveCustomTime(index)} className="text-red-500 hover:text-red-700 p-1"><IconTrashFilled size={18}/></button>}
-                </div>
-              ))}
-              <button type="button" onClick={handleAddCustomTime} className="text-sm text-primary hover:underline mt-2">+ Добавить время</button>
-            </div>
-          )}
-
-          <div className="pt-4 flex justify-end space-x-3">
-            <button type="button" onClick={onClose} 
-              className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-600 hover:bg-gray-200 dark:hover:bg-gray-500 rounded-md border border-gray-300 dark:border-gray-500">
-              Отмена
-            </button>
-            <button type="submit" disabled={isSubmitting || !scheduleType}
-              className="px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary-dark rounded-md flex items-center disabled:opacity-50">
-              {isSubmitting ? <Spinner size="h-4 w-4 mr-2" /> : <IconDeviceFloppy size={18} className="mr-2" />}
-              {isSubmitting ? 'Сохранение...' : 'Сохранить'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-};
 
 
 const DeviceDetailPage = () => {
@@ -225,10 +38,6 @@ const DeviceDetailPage = () => {
   const [error, setError] = useState(null);
   
   const [actualStatusInfo, setActualStatusInfo] = useState({ state: 'idle', message: 'Нажмите "Обновить статус"' });
-
-  const [schedules, setSchedules] = useState([]);
-  const [isSchedulesLoading, setIsSchedulesLoading] = useState(false);
-  const [isScheduleFormVisible, setIsScheduleFormVisible] = useState(false);
 
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
@@ -287,21 +96,6 @@ const DeviceDetailPage = () => {
     }
   }, [deviceId]); 
 
-  const fetchDeviceSchedules = useCallback(async () => {
-    if (!deviceId) return;
-    setIsSchedulesLoading(true);
-    try {
-      const response = await api.getDeviceSchedules(deviceId);
-      setSchedules(response.data || []);
-    } catch (error) {
-      console.warn("Ошибка загрузки расписаний:", error.response?.data?.message || error.message);
-      toast.error("Не удалось загрузить расписания устройства.");
-      setSchedules([]);
-    } finally {
-      setIsSchedulesLoading(false);
-    }
-  }, [deviceId]);
-
   const fetchDeviceDetails = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -332,8 +126,6 @@ const DeviceDetailPage = () => {
       if (commandsRes.status === 'fulfilled') setAvailableCommands(commandsRes.value.data || {});
       else console.warn("Ошибка загрузки доступных команд:", commandsRes.reason);
 
-      fetchDeviceSchedules();
-
     } catch (err) {
       console.error("Ошибка загрузки деталей устройства:", err);
       setError(err.response?.data?.message || err.message || "Не удалось загрузить детали устройства.");
@@ -343,7 +135,7 @@ const DeviceDetailPage = () => {
       setIsLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deviceId, navigate, fetchDeviceSchedules]); // fetchDevicePhotos убрали из зависимостей, т.к. он вызывается внутри
+  }, [deviceId, navigate]); // fetchDevicePhotos убрали из зависимостей, т.к. он вызывается внутри
 
   // Функция загрузки фото для текущего устройства
   const fetchDevicePhotos = useCallback(async (page = 1, currentDeviceId) => {
@@ -459,32 +251,7 @@ const DeviceDetailPage = () => {
     }
   };
 
-  const handleDeleteSchedule = async (scheduleId) => {
-    if (window.confirm("Вы уверены, что хотите удалить это расписание?")) {
-      try {
-        await api.deleteDeviceSchedule(deviceId, scheduleId);
-        toast.success("Расписание успешно удалено.");
-        fetchDeviceSchedules();
-      } catch (err) {
-        toast.error(`Ошибка удаления расписания: ${err.response?.data?.message || err.message}`);
-      }
-    }
-  };
 
-  const renderScheduleDetailsText = (schedule) => {
-     switch (schedule.schedule_type) {
-      case 'sensor_periodic':
-        return `Каждые ${schedule.interval} сек.`;
-      case 'periodic':
-        return `Каждые ${schedule.interval} мин. (Объем: ${schedule.volume !== null ? schedule.volume : 'N/A'} мл)`;
-      case 'range':
-        return (schedule.time_ranges || []).map(r => `${r.range} (Мощн: ${r.power}%)`).join('; ');
-      case 'custom_times':
-        return (schedule.custom_times || []).map(t => `${t.time} (Объем: ${t.volume} мл)`).join('; ');
-      default:
-        return 'N/A';
-    }
-  };
 
   const handlePhotoDeletedInModal = (deletedPhotoId) => {
     setDevicePhotos(prevPhotos => prevPhotos.filter(p => p.id !== deletedPhotoId));
@@ -577,16 +344,6 @@ const DeviceDetailPage = () => {
             } whitespace-nowrap py-3 px-2 border-b-2 font-medium text-sm`}
           >
             Детали и Управление
-          </button>
-          <button
-            onClick={() => setActiveTab('schedules')}
-            className={`${
-              activeTab === 'schedules'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:border-gray-600'
-            } whitespace-nowrap py-3 px-2 border-b-2 font-medium text-sm`}
-          >
-            Расписания
           </button>
           {device.type === 'camera' && (
             <button
@@ -724,44 +481,6 @@ const DeviceDetailPage = () => {
           )}
         </>
       )}
-
-      {activeTab === 'schedules' && (
-        <div className="bg-white dark:bg-gray-800 shadow-xl rounded-lg p-4 md:p-6">
-            <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200 flex items-center">
-                <IconClockHour4 size={22} className="mr-2 text-primary"/> Расписания устройства
-            </h2>
-            {canManage && (
-                <button
-                onClick={() => setIsScheduleFormVisible(true)}
-                className="bg-teal-500 hover:bg-teal-600 text-white font-medium py-1.5 px-3 rounded-md flex items-center transition-colors text-sm"
-                >
-                <IconCalendarPlus size={16} className="mr-2" /> Добавить расписание
-                </button>
-            )}
-            </div>
-            {isSchedulesLoading ? <Spinner /> : schedules.length === 0 ? (
-            <p className="text-gray-500 dark:text-gray-400">Для этого устройства нет расписаний.</p>
-            ) : (
-            <ul className="space-y-3">
-                {schedules.map(sch => (
-                <li key={sch.id} className="p-3 bg-gray-50 dark:bg-gray-700 rounded-md border border-gray-200 dark:border-gray-600 flex justify-between items-start">
-                    <div>
-                    <p className="text-sm font-medium text-gray-800 dark:text-gray-100">{sch.schedule_type}</p>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">{renderScheduleDetailsText(sch)}</p>
-                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Создано: {new Date(sch.createdAt).toLocaleString('ru-RU')}</p>
-                    </div>
-                    {canManage && (
-                    <button onClick={() => handleDeleteSchedule(sch.id)} className="text-red-500 hover:text-red-700 p-1" title="Удалить расписание">
-                        <IconTrashFilled size={18} />
-                    </button>
-                    )}
-                </li>
-                ))}
-            </ul>
-            )}
-        </div>
-      )}
       
       {activeTab === 'photos' && device.type === 'camera' && (
         <div className="bg-white dark:bg-gray-800 shadow-xl rounded-lg p-4 md:p-6">
@@ -860,13 +579,6 @@ const DeviceDetailPage = () => {
         </div>
       )}
       
-      {isScheduleFormVisible && device && (
-        <ScheduleFormModal 
-          device={device} 
-          onClose={() => setIsScheduleFormVisible(false)} 
-          onScheduleCreated={() => { fetchDeviceSchedules(); }} 
-        />
-      )}
       {selectedPhotoForModal && (
         <PhotoDetailModal
             photoId={selectedPhotoForModal.id}

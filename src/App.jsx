@@ -28,7 +28,6 @@ import ModuleListPage from './pages/system/ModuleListPage';
 import InterfaceListPage from './pages/system/InterfaceListPage';
 import PortScannerPage from './pages/system/PortScannerPage';
 import WebcamListPage from './pages/system/WebcamListPage';
-import ScheduleListPage from './pages/system/ScheduleListPage';
 
 import StorageManagementPage from './pages/admin/StorageManagementPage';
 import ApiKeyManagementPage from './pages/admin/ApiKeyManagementPage';
@@ -47,8 +46,20 @@ function App() {
       checkAuth();
     }
   }, [checkAuth, isLoggedIn]);
+  const storedTheme = localStorage.getItem('theme');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  // Если тема сохранена, используем ее. Иначе, можно использовать системные предпочтения или дефолт.
+  // В ThemeToggle мы используем дефолт 'light', если нет сохраненной. Сделаем так же.
+  const currentTheme = storedTheme || 'light'; // Убрал prefersDark для консистентности с ThemeToggle, можно вернуть если нужно
 
-  const canManage = userRole === 'admin' || userRole === 'management';
+  if (currentTheme === 'dark') {
+    document.documentElement.classList.add('dark');
+  } else {
+    document.documentElement.classList.remove('dark');
+  }
+
+  const canManageDevicesAndScenarios = userRole === 'admin' || userRole === 'management';
+  const canViewAdminSections = userRole === 'admin' || userRole === 'management'; // Для просмотра /admin/storage и /admin/settings
   const isAdmin = userRole === 'admin';
 
   return (
@@ -61,34 +72,38 @@ function App() {
           <Route path="/" element={<DashboardPage />} />
           
           <Route path="/devices" element={<DeviceListPage />} />
-          <Route path="/devices/new" element={ canManage ? <DeviceCreatePage /> : <Navigate to="/devices" replace /> } />
+          <Route path="/devices/new" element={ canManageDevicesAndScenarios ? <DeviceCreatePage /> : <Navigate to="/devices" replace /> } />
           <Route path="/devices/:id" element={<DeviceDetailPage />} />
-          <Route path="/devices/:id/edit" element={ canManage ? <DeviceEditPage /> : <Navigate to="/devices" replace /> } />
+          <Route path="/devices/:id/edit" element={ canManageDevicesAndScenarios ? <DeviceEditPage /> : <Navigate to="/devices" replace /> } />
 
           <Route path="/scenarios" element={<ScenarioListPage />} />
-          <Route path="/scenarios/new" element={ canManage ? <ScenarioForm /> : <Navigate to="/scenarios" replace /> } />
+          <Route path="/scenarios/new" element={ canManageDevicesAndScenarios ? <ScenarioForm /> : <Navigate to="/scenarios" replace /> } />
           <Route path="/scenarios/:id" element={<ScenarioDetailPage />} />
-          <Route path="/scenarios/:id/edit" element={ canManage ? <ScenarioForm /> : <Navigate to="/scenarios" replace /> } />
+          <Route path="/scenarios/:id/edit" element={ canManageDevicesAndScenarios ? <ScenarioForm /> : <Navigate to="/scenarios" replace /> } />
           
           <Route path="/photos" element={<PhotoGalleryPage />} />
           <Route path="/statistics" element={<StatisticsPage />} /> 
-          <Route path="/docs" element={<DocumentationPage />} /> {/* <-- НОВЫЙ МАРШРУТ */}
+          <Route path="/docs" element={<DocumentationPage />} /> 
           
-          <Route path="/storage" element={ canManage ? <StorageManagementPage /> : <Navigate to="/" replace /> } />
-          
+          {/* Маршруты Системы (доступны всем авторизованным) */}
           <Route path="/system/modules" element={<ModuleListPage />} />
           <Route path="/system/interfaces" element={<InterfaceListPage />} />
           <Route path="/system/ports" element={<PortScannerPage />} />
           <Route path="/system/webcams" element={<WebcamListPage />} />
-          <Route path="/system/schedules" element={<ScheduleListPage />} />
-
+          
+          {/* Раздел Администрирования */}
           <Route path="/admin">
+            {/* Доступно admin и management */}
+            <Route path="storage" element={canViewAdminSections ? <StorageManagementPage /> : <Navigate to="/" replace />} />
+            <Route path="settings" element={canViewAdminSections ? <SettingsPage /> : <Navigate to="/" replace />} />
+            
+            {/* Только для admin */}
             <Route path="keys" element={isAdmin ? <ApiKeyManagementPage /> : <Navigate to="/" replace />} />
             <Route path="users" element={isAdmin ? <UserManagementPage /> : <Navigate to="/" replace />} />
             <Route path="logs" element={isAdmin ? <LogViewerPage /> : <Navigate to="/" replace />} />
             <Route path="notifications" element={isAdmin ? <NotificationListPage /> : <Navigate to="/" replace />} />
-            <Route path="settings" element={isAdmin ? <SettingsPage /> : <Navigate to="/" replace />} />
-            <Route index element={isAdmin ? <Navigate to="/admin/keys" replace /> : <Navigate to="/" replace />} /> 
+            
+            <Route index element={canViewAdminSections ? <Navigate to="/admin/storage" replace /> : <Navigate to="/" replace />} /> 
           </Route>
           
           <Route path="*" element={<Navigate to="/" replace />} />
