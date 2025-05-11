@@ -4,7 +4,7 @@ import { IconBook, IconExternalLink, IconInfoCircle, IconUsers, IconSettings, Ic
 
 const DocumentationPage = () => {
   // Теперь ссылка указывает на наш BFF, который сделает редирект
-  const bffApiDocsRedirectUrl = `/proxy/api-docs-redirect`; 
+  const publicApiDocsUrl = `/main-api-docs/`;
 
   return (
     <div className="p-6 space-y-8">
@@ -86,7 +86,7 @@ const DocumentationPage = () => {
           При переходе по ней вы будете перенаправлены на актуальный адрес документации.
         </p>
         <a 
-          href={bffApiDocsRedirectUrl} // Используем URL к BFF
+          href={publicApiDocsUrl} // Используем URL к BFF
           target="_blank" 
           rel="noopener noreferrer"
           className="mt-2 inline-block text-primary hover:text-primary-dark dark:text-primary-light dark:hover:text-primary-darker font-medium underline break-all"
