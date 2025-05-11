@@ -4,7 +4,7 @@ import { Link as RouterLink } from 'react-router-dom'; // Для внутрен�
 import { IconBook, IconExternalLink, IconInfoCircle, IconUsers, IconSettings, IconLockAccess, IconDeviceDesktopCog, IconScript, IconPhoto, IconChartLine, IconListCheck, IconAlertTriangle, IconTerminal2, IconKey } from '@tabler/icons-react';
 
 const DocumentationPage = () => {
-  const bffApiDocsRedirectUrl = `/proxy/api-docs-redirect`; 
+  const publicApiDocsUrl = `/main-api-docs/`; 
 
   const Section = ({ title, icon: IconComponent, children }) => (
     <section className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-6 mb-8">
@@ -153,7 +153,7 @@ const DocumentationPage = () => {
           Ссылка для доступа (откроется в новой вкладке):
         </p>
         <a 
-          href={bffApiDocsRedirectUrl} 
+          href={publicApiDocsUrl} 
           target="_blank" 
           rel="noopener noreferrer"
           className="mt-1 inline-block bg-primary hover:bg-primary-dark text-white font-medium py-2 px-4 rounded-md transition-colors text-sm"
