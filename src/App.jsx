@@ -19,10 +19,9 @@ import ScenarioListPage from './pages/scenarios/ScenarioListPage';
 import ScenarioDetailPage from './pages/scenarios/ScenarioDetailPage';
 import ScenarioForm from './pages/scenarios/ScenarioForm';
 
-// --- НОВЫЕ ИМПОРТЫ ---
 import PhotoGalleryPage from './pages/photos/PhotoGalleryPage';
-import StorageManagementPage from './pages/admin/StorageManagementPage';
-// --- КОНЕЦ НОВЫХ ИМПОРТОВ ---
+import StatisticsPage from './pages/StatisticsPage'; 
+import DocumentationPage from './pages/DocumentationPage'; // <-- НОВЫЙ ИМПОРТ
 
 // Страницы Системы
 import ModuleListPage from './pages/system/ModuleListPage';
@@ -31,8 +30,12 @@ import PortScannerPage from './pages/system/PortScannerPage';
 import WebcamListPage from './pages/system/WebcamListPage';
 import ScheduleListPage from './pages/system/ScheduleListPage';
 
-const AdminUsersPage = () => <div className="p-4 text-xl">Страница управления пользователями (Admin)</div>;
-const AdminKeysPage = () => <div className="p-4 text-xl">Страница управления API ключами (Admin)</div>;
+import StorageManagementPage from './pages/admin/StorageManagementPage';
+import ApiKeyManagementPage from './pages/admin/ApiKeyManagementPage';
+import UserManagementPage from './pages/admin/UserManagementPage';
+import LogViewerPage from './pages/admin/LogViewerPage';
+import NotificationListPage from './pages/admin/NotificationListPage';
+import SettingsPage from './pages/admin/SettingsPage';
 
 function App() {
   const checkAuth = useAuthStore((state) => state.checkAuth);
@@ -45,11 +48,8 @@ function App() {
     }
   }, [checkAuth, isLoggedIn]);
 
-  const canManageScenarios = userRole === 'admin' || userRole === 'management';
-  // --- ИСПРАВЛЕНИЕ: Объявляем canManageStorage ---
-  const canManageStorage = userRole === 'admin' || userRole === 'management';
-  // --- КОНЕЦ ИСПРАВЛЕНИЯ ---
-
+  const canManage = userRole === 'admin' || userRole === 'management';
+  const isAdmin = userRole === 'admin';
 
   return (
     <BrowserRouter>
@@ -60,38 +60,36 @@ function App() {
         <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
           <Route path="/" element={<DashboardPage />} />
           
-          {/* Маршруты Устройств */}
           <Route path="/devices" element={<DeviceListPage />} />
-          <Route path="/devices/new" element={ (userRole === 'admin' || userRole === 'management') ? <DeviceCreatePage /> : <Navigate to="/devices" replace /> } />
+          <Route path="/devices/new" element={ canManage ? <DeviceCreatePage /> : <Navigate to="/devices" replace /> } />
           <Route path="/devices/:id" element={<DeviceDetailPage />} />
-          <Route path="/devices/:id/edit" element={ (userRole === 'admin' || userRole === 'management') ? <DeviceEditPage /> : <Navigate to="/devices" replace /> } />
+          <Route path="/devices/:id/edit" element={ canManage ? <DeviceEditPage /> : <Navigate to="/devices" replace /> } />
 
-          {/* Маршруты Сценариев */}
           <Route path="/scenarios" element={<ScenarioListPage />} />
-          <Route path="/scenarios/new" element={ canManageScenarios ? <ScenarioForm /> : <Navigate to="/scenarios" replace /> } />
+          <Route path="/scenarios/new" element={ canManage ? <ScenarioForm /> : <Navigate to="/scenarios" replace /> } />
           <Route path="/scenarios/:id" element={<ScenarioDetailPage />} />
-          <Route path="/scenarios/:id/edit" element={ canManageScenarios ? <ScenarioForm /> : <Navigate to="/scenarios" replace /> } />
-
-          {/* --- НОВЫЕ МАРШРУТЫ --- */}
+          <Route path="/scenarios/:id/edit" element={ canManage ? <ScenarioForm /> : <Navigate to="/scenarios" replace /> } />
+          
           <Route path="/photos" element={<PhotoGalleryPage />} />
-          {/* Используем объявленную canManageStorage */}
-          <Route path="/storage" element={ canManageStorage ? <StorageManagementPage /> : <Navigate to="/" replace /> } />
-          {/* --- КОНЕЦ НОВЫХ МАРШРУТОВ --- */}
-
-          {/* Маршруты Системы */}
+          <Route path="/statistics" element={<StatisticsPage />} /> 
+          <Route path="/docs" element={<DocumentationPage />} /> {/* <-- НОВЫЙ МАРШРУТ */}
+          
+          <Route path="/storage" element={ canManage ? <StorageManagementPage /> : <Navigate to="/" replace /> } />
+          
           <Route path="/system/modules" element={<ModuleListPage />} />
           <Route path="/system/interfaces" element={<InterfaceListPage />} />
           <Route path="/system/ports" element={<PortScannerPage />} />
           <Route path="/system/webcams" element={<WebcamListPage />} />
           <Route path="/system/schedules" element={<ScheduleListPage />} />
 
-          {/* Маршруты только для Админа */}
-          {userRole === 'admin' && (
-            <>
-              <Route path="/admin/users" element={<AdminUsersPage />} />
-              <Route path="/admin/keys" element={<AdminKeysPage />} />
-            </>
-          )}
+          <Route path="/admin">
+            <Route path="keys" element={isAdmin ? <ApiKeyManagementPage /> : <Navigate to="/" replace />} />
+            <Route path="users" element={isAdmin ? <UserManagementPage /> : <Navigate to="/" replace />} />
+            <Route path="logs" element={isAdmin ? <LogViewerPage /> : <Navigate to="/" replace />} />
+            <Route path="notifications" element={isAdmin ? <NotificationListPage /> : <Navigate to="/" replace />} />
+            <Route path="settings" element={isAdmin ? <SettingsPage /> : <Navigate to="/" replace />} />
+            <Route index element={isAdmin ? <Navigate to="/admin/keys" replace /> : <Navigate to="/" replace />} /> 
+          </Route>
           
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
