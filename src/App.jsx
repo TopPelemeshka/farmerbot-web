@@ -21,7 +21,7 @@ import ScenarioForm from './pages/scenarios/ScenarioForm';
 
 import PhotoGalleryPage from './pages/photos/PhotoGalleryPage';
 import StatisticsPage from './pages/StatisticsPage'; 
-import DocumentationPage from './pages/DocumentationPage'; // <-- НОВЫЙ ИМПОРТ
+import DocumentationPage from './pages/DocumentationPage';
 
 // Страницы Системы
 import ModuleListPage from './pages/system/ModuleListPage';
@@ -46,20 +46,21 @@ function App() {
       checkAuth();
     }
   }, [checkAuth, isLoggedIn]);
+
+  // --- НАЧАЛО ИЗМЕНЕНИЙ ДЛЯ ТЕМЫ ПО УМОЛЧАНИЮ ---
   const storedTheme = localStorage.getItem('theme');
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  // Если тема сохранена, используем ее. Иначе, можно использовать системные предпочтения или дефолт.
-  // В ThemeToggle мы используем дефолт 'light', если нет сохраненной. Сделаем так же.
-  const currentTheme = storedTheme || 'light'; // Убрал prefersDark для консистентности с ThemeToggle, можно вернуть если нужно
+  // Если тема сохранена, используем ее. Иначе, устанавливаем 'dark' по умолчанию.
+  const currentTheme = storedTheme || 'dark'; // <--- ИЗМЕНЕНО: 'light' на 'dark'
 
   if (currentTheme === 'dark') {
     document.documentElement.classList.add('dark');
   } else {
     document.documentElement.classList.remove('dark');
   }
+  // --- КОНЕЦ ИЗМЕНЕНИЙ ДЛЯ ТЕМЫ ПО УМОЛЧАНИЮ ---
 
   const canManageDevicesAndScenarios = userRole === 'admin' || userRole === 'management';
-  const canViewAdminSections = userRole === 'admin' || userRole === 'management'; // Для просмотра /admin/storage и /admin/settings
+  const canViewAdminSections = userRole === 'admin' || userRole === 'management';
   const isAdmin = userRole === 'admin';
 
   return (
@@ -93,11 +94,9 @@ function App() {
           
           {/* Раздел Администрирования */}
           <Route path="/admin">
-            {/* Доступно admin и management */}
             <Route path="storage" element={canViewAdminSections ? <StorageManagementPage /> : <Navigate to="/" replace />} />
             <Route path="settings" element={canViewAdminSections ? <SettingsPage /> : <Navigate to="/" replace />} />
             
-            {/* Только для admin */}
             <Route path="keys" element={isAdmin ? <ApiKeyManagementPage /> : <Navigate to="/" replace />} />
             <Route path="users" element={isAdmin ? <UserManagementPage /> : <Navigate to="/" replace />} />
             <Route path="logs" element={isAdmin ? <LogViewerPage /> : <Navigate to="/" replace />} />

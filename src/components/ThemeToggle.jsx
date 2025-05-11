@@ -1,18 +1,20 @@
 // src/components/ThemeToggle.jsx
 import React, { useState, useEffect } from 'react';
-import { IconSunFilled, IconMoonFilled } from '@tabler/icons-react'; // Используем Filled версии для лучшего вида в переключателе
+import { IconSunFilled, IconMoonFilled } from '@tabler/icons-react';
 
 const ThemeToggle = () => {
+  // --- НАЧАЛО ИЗМЕНЕНИЙ ДЛЯ ТЕМЫ ПО УМОЛЧАНИЮ ---
   const [theme, setTheme] = useState(() => {
     if (typeof window !== 'undefined') {
       const storedTheme = localStorage.getItem('theme');
       if (storedTheme) return storedTheme;
-      // Если хотите учитывать системные настройки по умолчанию:
-      // return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      return 'light'; // По умолчанию светлая тема
+      // Если тема не сохранена, по умолчанию устанавливаем 'dark'
+      return 'dark'; // <--- ИЗМЕНЕНО: 'light' на 'dark'
     }
-    return 'light';
+    // Для SSR или случаев, когда window не доступен (хотя в CSR это редкость для этой логики)
+    return 'dark'; // <--- ИЗМЕНЕНО: 'light' на 'dark'
   });
+  // --- КОНЕЦ ИЗМЕНЕНИЙ ДЛЯ ТЕМЫ ПО УМОЛЧАНИЮ ---
 
   useEffect(() => {
     if (theme === 'dark') {
@@ -46,7 +48,6 @@ const ThemeToggle = () => {
           isDark ? 'translate-x-6' : 'translate-x-1'
         }`}
       />
-      {/* Иконки внутри кружка для лучшего вида */}
       <span
         className={`absolute left-1 top-1/2 -translate-y-1/2 transition-opacity duration-200 ease-in-out ${
           isDark ? 'opacity-0' : 'opacity-100'
