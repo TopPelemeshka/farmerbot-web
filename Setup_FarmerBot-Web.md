@@ -60,20 +60,25 @@
 Убедитесь, что FarmerBot API и Веб-сервер (BFF) запущены через PM2 (или другим способом) и работают корректно локально.
 
 *   **FarmerBot API:**
+
     ```bash
     # (От имени пользователя farmerbot)
     pm2 status farmerbot-api 
     pm2 logs farmerbot-api --lines 20 
     # Ожидаем "Сервер HTTPS запущен на порту 3000" или ваш порт
     ```
+
 *   **Веб-сервер (BFF):**
+
     ```bash
     pm2 status farmerbot-bff
     pm2 logs farmerbot-bff --lines 20
     # Ожидаем "Сервер запущен на порту 4000" или ваш порт
     ```
+
     **Критически важная настройка `.env` для BFF (напоминание):**
     В файле `~/projects/farmerbot-web-server/.env`:
+
     ```dotenv
     PORT=4000 # Или ваш порт BFF
     FARMERBOT_API_URL=https://localhost:3000/api # <--- Локальный адрес API (HTTPS!)
@@ -86,23 +91,27 @@
 
 ### 1.2. Настройка и Сборка Веб-интерфейса (Frontend)
 
-1.  **(Если еще не сделано) Перейдите в общую директорию для проектов и клонируйте репозиторий веб-интерфейса:**
+1.  **Перейдите в общую директорию для проектов и клонируйте репозиторий веб-интерфейса:**
+
     ```bash
     # (От имени пользователя farmerbot)
     cd ~/projects 
-    # Если директория farmerbot-web уже существует от предыдущих попыток,
-    # вы можете ее удалить (rm -rf farmerbot-web) или переименовать перед клонированием.
     git clone https://intst.ru/farmerbot/farmerbot-react-web farmerbot-web
     cd farmerbot-web
     ```
+
     Если у вас нет Git-репозитория или вы предпочитаете копировать файлы вручную, просто убедитесь, что все файлы проекта фронтенда находятся в директории `~/projects/farmerbot-web`.
 
-2.  **Создайте или обновите файл `.env` для фронтенда:**
+2.  **Скопируйте пример файла окружения `.env` для фронтенда:**
     Файл: `~/projects/farmerbot-web/.env`
+
     ```bash
+    cp .env.example .env
     nano .env
     ```
+
     Содержимое должно быть следующим:
+
     ```dotenv
     # URL вашего FarmerBot API (через BFF)
     # При развертывании с Nginx, который проксирует все с одного домена,
@@ -112,18 +121,19 @@
     # Порт для сервера разработки Vite (по умолчанию 5173, не используется для сборки)
     # DEV_PORT=5173
     ```
+
     **Объяснение `VITE_API_BASE_URL=` (пустое значение):**
     Поскольку Nginx на VPS будет проксировать все запросы с вашего публичного домена (например, `https://фермер-бот.рф`) на локальный Nginx на Raspberry Pi (через SSH-туннель), а тот, в свою очередь, будет маршрутизировать запросы к BFF или отдавать статику фронтенда, все API-запросы из фронтенда должны быть *относительными* к текущему домену.
     Например, запрос на `/auth/login` из фронтенда, открытого по `https://фермер-бот.рф`, превратится в `https://фермер-бот.рф/auth/login`. Nginx на VPS перенаправит его, и в итоге он попадет на BFF.
 
 3.  **Установите/обновите зависимости и соберите проект для продакшена:**
     Находясь в директории `~/projects/farmerbot-web`:
+
     ```bash
-    # Рекомендуется удалить старые артефакты для чистой сборки
-    rm -rf dist node_modules package-lock.json yarn.lock 
     npm install
     npm run build 
     ```
+
     Убедитесь, что команда `npm run build` прошла без ошибок и создала директорию `dist` в корне проекта фронтенда (`~/projects/farmerbot-web/dist`).
 
 ### 1.3. Настройка Nginx на Локальном Сервере (Raspberry Pi)
@@ -136,123 +146,134 @@
 **1. Убедитесь, что Nginx установлен на вашем локальном сервере (Raspberry Pi):**
 
    Выполните команду:
+
    ```bash
    nginx -v
    ```
+
    Если вы видите версию Nginx, переходите к шагу 2. Если команда не найдена или выдает ошибку, установите Nginx:
+
    ```bash
    sudo apt update
    sudo apt install -y nginx
    ```
+
    После установки проверьте его статус и включите автозапуск:
+
    ```bash
    sudo systemctl status nginx 
    # Если не активен: sudo systemctl start nginx
    sudo systemctl enable nginx
    ```
-   Теперь директория `/etc/nginx/sites-available/` должна существовать.
 
 **2. Создайте или отредактируйте файл конфигурации Nginx для вашего сайта:**
+
    ```bash
    sudo nano /etc/nginx/sites-available/farmerbot-local-proxy
    ```
-   *(Nano создаст файл, если он не существует)*
 
 **3. Используйте следующую конфигурацию** (адаптируйте пути и порты, если нужно):
-    ```nginx
-    server {
-        # Слушаем порт, на который настроен SSH-туннель с VPS
-        listen 127.0.0.1:8081 default_server; 
-        listen [::1]:8081 default_server;
 
-        # Путь к собранным файлам вашего фронтенд-приложения
-        # Замените /home/farmerbot/ на актуальный путь к домашней директории вашего пользователя
-        root /home/farmerbot/projects/farmerbot-web/dist; 
-        index index.html index.htm;
+```nginx
+server {
+    # Слушаем порт, на который настроен SSH-туннель с VPS
+    listen 127.0.0.1:8081 default_server; 
+    listen [::1]:8081 default_server;
 
-        server_name localhost; # Или ваш внутренний IP, если нужно
-
-        # Логирование (пути можно изменить)
-        access_log /var/log/nginx/farmerbot-pi.access.log;
-        error_log /var/log/nginx/farmerbot-pi.error.log;
-
-        # Проксирование запросов к Swagger UI основного API
-        # Запросы с VPS вида https://фермер-бот.рф/main-api-docs/... 
-        # придут сюда как http://localhost:8081/main-api-docs/...
-        location /main-api-docs/ {
-            # Убираем /main-api-docs/ из пути и добавляем /api-docs/
-            rewrite ^/main-api-docs/(.*)$ /api-docs/$1 break; 
-            
-            proxy_pass https://localhost:3000; # Проксируем на локальный FarmerBot API (HTTPS!)
-            
-            # Настройки для HTTPS бэкенда с самоподписанным сертификатом
-            proxy_ssl_server_name on; 
-            proxy_ssl_verify off; # Отключаем проверку сертификата для localhost (ВАЖНО для самоподписанных)
-            
-            proxy_set_header Host localhost:3000; # Передаем хост, который ожидает API
-            proxy_set_header X-Real-IP $remote_addr;
-            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            # X-Forwarded-Proto будет 'https' (от Nginx на VPS, который терминирует SSL)
-            proxy_set_header X-Forwarded-Proto $scheme; 
-            proxy_set_header X-Forwarded-Host $http_host; # Оригинальный хост от клиента (фермер-бот.рф)
-            proxy_http_version 1.1;
-            proxy_set_header Upgrade $http_upgrade;
-            proxy_set_header Connection "upgrade";
-        }
-        # Редирект для /main-api-docs (без слеша) на /main-api-docs/ для корректной работы Swagger UI
-        location = /main-api-docs {
-            return 301 /main-api-docs/;
-        }
-
-        # Проксирование запросов аутентификации (/auth/*) на BFF
-        location /auth/ { # Обрабатываем все пути, начинающиеся с /auth/
-            proxy_pass http://localhost:4000; # URL вашего BFF (например, порт 4000)
-            proxy_set_header Host $host; 
-            proxy_set_header X-Real-IP $remote_addr;
-            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
-        }
-
-        # Проксирование остальных запросов API (через /proxy/) на BFF
-        location /proxy/ {
-            proxy_pass http://localhost:4000; # URL вашего BFF
-            # BFF ожидает путь без /proxy/, поэтому убираем его
-            rewrite ^/proxy/(.*)$ /$1 break;  
-            proxy_set_header Host $host;
-            proxy_set_header X-Real-IP $remote_addr;
-            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
-        }
-
-        # Обслуживание статических файлов фронтенда и обработка React Router
-        # Все, что не попало под /main-api-docs/, /auth/, /proxy/, будет обработано здесь
-        location / {
-            try_files $uri $uri/ /index.html;
-        }
-    }
-    ```
-**4. Создайте символическую ссылку** для активации этой конфигурации:
-    ```bash
-    # Рекомендуется сначала удалить стандартный сайт, если он есть и может мешать
-    # sudo rm -f /etc/nginx/sites-enabled/default 
-    sudo ln -sfn /etc/nginx/sites-available/farmerbot-local-proxy /etc/nginx/sites-enabled/farmerbot-local-proxy
-    ```
-**5. Убедитесь, что пользователь `www-data` (под которым обычно работает Nginx) имеет права на чтение директории `dist` вашего фронтенда:**
-    ```bash
+    # Путь к собранным файлам вашего фронтенд-приложения
     # Замените /home/farmerbot/ на актуальный путь к домашней директории вашего пользователя
-    sudo chown -R farmerbot:www-data /home/farmerbot/projects/farmerbot-web/dist
-    sudo chmod -R 775 /home/farmerbot/projects/farmerbot-web/dist 
-    ```
-    *(Или используйте более строгие права, главное, чтобы `www-data` мог читать файлы)*
+    root /home/farmerbot/projects/farmerbot-web/dist; 
+    index index.html index.htm;
+
+    server_name localhost; # Или ваш внутренний IP, если нужно
+
+    # Логирование (пути можно изменить)
+    access_log /var/log/nginx/farmerbot-pi.access.log;
+    error_log /var/log/nginx/farmerbot-pi.error.log;
+
+    # Проксирование запросов к Swagger UI основного API
+    # Запросы с VPS вида https://фермер-бот.рф/main-api-docs/... 
+    # придут сюда как http://localhost:8081/main-api-docs/...
+    location /main-api-docs/ {
+        # Убираем /main-api-docs/ из пути и добавляем /api-docs/
+        rewrite ^/main-api-docs/(.*)$ /api-docs/$1 break; 
+        
+        proxy_pass https://localhost:3000; # Проксируем на локальный FarmerBot API (HTTPS!)
+        
+        # Настройки для HTTPS бэкенда с самоподписанным сертификатом
+        proxy_ssl_server_name on; 
+        proxy_ssl_verify off; # Отключаем проверку сертификата для localhost (ВАЖНО для самоподписанных)
+        
+        proxy_set_header Host localhost:3000; # Передаем хост, который ожидает API
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # X-Forwarded-Proto будет 'https' (от Nginx на VPS, который терминирует SSL)
+        proxy_set_header X-Forwarded-Proto $scheme; 
+        proxy_set_header X-Forwarded-Host $http_host; # Оригинальный хост от клиента (фермер-бот.рф)
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+    # Редирект для /main-api-docs (без слеша) на /main-api-docs/ для корректной работы Swagger UI
+    location = /main-api-docs {
+        return 301 /main-api-docs/;
+    }
+
+    # Проксирование запросов аутентификации (/auth/*) на BFF
+    location /auth/ { # Обрабатываем все пути, начинающиеся с /auth/
+        proxy_pass http://localhost:4000; # URL вашего BFF (например, порт 4000)
+        proxy_set_header Host $host; 
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Проксирование остальных запросов API (через /proxy/) на BFF
+    location /proxy/ {
+        proxy_pass http://localhost:4000; # URL вашего BFF
+        # BFF ожидает путь без /proxy/, поэтому убираем его
+        rewrite ^/proxy/(.*)$ /$1 break;  
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Обслуживание статических файлов фронтенда и обработка React Router
+    # Все, что не попало под /main-api-docs/, /auth/, /proxy/, будет обработано здесь
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+```
+
+**4. Создайте символическую ссылку** для активации этой конфигурации:
+
+```bash
+# Рекомендуется сначала удалить стандартный сайт, если он есть и может мешать
+# sudo rm -f /etc/nginx/sites-enabled/default 
+sudo ln -sfn /etc/nginx/sites-available/farmerbot-local-proxy /etc/nginx/sites-enabled/farmerbot-local-proxy
+```
+
+**5. Убедитесь, что пользователь `www-data` (под которым обычно работает Nginx) имеет права на чтение директории `dist` вашего фронтенда:**
+
+```bash
+# Замените /home/farmerbot/ на актуальный путь к домашней директории вашего пользователя
+sudo chown -R farmerbot:www-data /home/farmerbot/projects/farmerbot-web/dist
+sudo chmod -R 775 /home/farmerbot/projects/farmerbot-web/dist 
+```
+
+*(Или используйте более строгие права, главное, чтобы `www-data` мог читать файлы)*
 
 **6. Проверьте конфигурацию Nginx и перезапустите его:**
-    ```bash
-    sudo nginx -t 
-    sudo systemctl restart nginx
-    sudo systemctl status nginx 
-    # Убедитесь, что Nginx слушает порт 8081 локально:
-    sudo ss -tulpn | grep 8081 
-    ```
+
+```bash
+sudo nginx -t 
+sudo systemctl restart nginx
+sudo systemctl status nginx 
+# Убедитесь, что Nginx слушает порт 8081 локально:
+sudo ss -tulpn | grep 8081 
+```
 
 ### 1.4. Настройка и Запуск SSH-Туннеля (`autossh`)
 
@@ -262,10 +283,13 @@
     *   Проверьте возможность беспарольного входа с локального сервера (Pi) на VPS: `ssh root@<IP_АДРЕС_VPS>` должен проходить без запроса пароля.
 2.  **Создайте сервис `systemd` для `autossh` (если еще не создан):**
     Файл: `/etc/systemd/system/farmerbot-reverse-tunnel.service` (создается с `sudo`)
+
     ```bash
     sudo nano /etc/systemd/system/farmerbot-reverse-tunnel.service
     ```
+
     Вставьте следующее содержимое (замените `<IP_АДРЕС_VPS>` и `<ПУТЬ_К_SSH_КЛЮЧУ_НА_PI>`):
+
     ```ini
     [Unit]
     Description=FarmerBot AutoSSH Reverse Tunnel to VPS
@@ -290,6 +314,7 @@
     [Install]
     WantedBy=multi-user.target
     ```
+
     **Замените:**
     *   `<ВПС_ПОРТ_ТУННЕЛЯ>`: порт на VPS, который будет "слушать" туннель (например, `8080`). Nginx на VPS будет проксировать на него.
     *   `<PI_NGINX_ПОРТ>`: порт на локальном сервере (Pi), который слушает локальный Nginx (например, `8081`).
@@ -301,12 +326,15 @@
     *   `-R <ВПС_ПОРТ_ТУННЕЛЯ>:localhost:<PI_NGINX_ПОРТ>`: Пробросить удаленный порт `<ВПС_ПОРТ_ТУННЕЛЯ>` (на VPS) на `localhost:<PI_NGINX_ПОРТ>` (на локальном сервере Pi).
 
 3.  **Перезагрузите демоны `systemd`, включите и запустите сервис `autossh`:**
+
     ```bash
     sudo systemctl daemon-reload
     sudo systemctl enable farmerbot-reverse-tunnel.service
     sudo systemctl restart farmerbot-reverse-tunnel.service
     ```
+
 4.  **Проверьте статус туннеля:**
+
     ```bash
     sudo systemctl status farmerbot-reverse-tunnel.service
     # Ожидаем "active (running)"
@@ -324,6 +352,7 @@
 ### 2.1. Установка Nginx и Certbot
 
 Если еще не установлены:
+
 ```bash
 sudo apt update
 sudo apt install -y nginx python3-certbot-nginx
@@ -332,10 +361,13 @@ sudo apt install -y nginx python3-certbot-nginx
 ### 2.2. Базовая настройка Nginx на VPS (для HTTP и получения сертификата)
 
 Создайте файл конфигурации Nginx для вашего сайта (например, `/etc/nginx/sites-available/фермер-бот.рф`):
+
 ```bash
 sudo nano /etc/nginx/sites-available/фермер-бот.рф
 ```
+
 Вставьте следующее, заменив `фермер-бот.рф` и `www.фермер-бот.рф` на ваш домен и его www-поддомен (если используете):
+
 ```nginx
 server {
     listen 80;
@@ -355,13 +387,17 @@ server {
     }
 }
 ```
+
 Создайте директорию для Certbot (если ее нет) и установите права:
+
 ```bash
 sudo mkdir -p /var/www/certbot
 sudo chown www-data:www-data /var/www/certbot
 sudo chmod 755 /var/www/certbot
 ```
+
 Создайте символическую ссылку и проверьте конфигурацию:
+
 ```bash
 sudo ln -sfn /etc/nginx/sites-available/фермер-бот.рф /etc/nginx/sites-enabled/фермер-бот.рф
 # sudo rm -f /etc/nginx/sites-enabled/default # Если есть стандартный сайт и он мешает
@@ -372,12 +408,14 @@ sudo systemctl reload nginx
 ### 2.3. Получение SSL-сертификата Let's Encrypt
 
 Убедитесь, что DNS A-записи для вашего домена (`фермер-бот.рф` и `www.фермер-бот.рф`) уже указывают на публичный IP-адрес вашего VPS.
+
 ```bash
 sudo certbot --nginx -d фермер-бот.рф -d www.фермер-бот.рф 
 # Замените на ваш домен и www-поддомен.
 # Если www-поддомен не используется, укажите только основной домен:
 # sudo certbot --nginx -d фермер-бот.рф
 ```
+
 Следуйте инструкциям Certbot. Он должен автоматически обновить вашу конфигурацию Nginx для использования HTTPS и настроить редирект с HTTP на HTTPS.
 
 ### 2.4. Финальная настройка Nginx на VPS (для HTTPS и проксирования на SSH-туннель)
@@ -462,7 +500,9 @@ server {
     }
 }
 ```
+
 Проверьте конфигурацию Nginx на VPS и перезагрузите его:
+
 ```bash
 sudo nginx -t
 sudo systemctl reload nginx
